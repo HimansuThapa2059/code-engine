@@ -11,10 +11,7 @@ export const redis = new Redis({
 });
 
 export const resultCache = {
-  /**
-   * Stores execution result by content hash for deduplication.
-   */
-  async setByHash(
+  async set(
     hash: string,
     value: CachedResult,
     ttlSeconds: number
@@ -22,23 +19,8 @@ export const resultCache = {
     await redis.set(`hash:${hash}`, JSON.stringify(value), "EX", ttlSeconds);
   },
 
-  async getByHash(hash: string): Promise<CachedResult | null> {
+  async get(hash: string): Promise<CachedResult | null> {
     const value = await redis.get(`hash:${hash}`);
-    return value ? (JSON.parse(value) as CachedResult) : null;
-  },
-
-  /**
-   * Maps jobId to hash to allow status lookup via /status/:jobId.
-   */
-  async setJobMapping(
-    jobId: string,
-    hash: string,
-    ttlSeconds: number
-  ): Promise<void> {
-    await redis.set(`job:${jobId}`, hash, "EX", ttlSeconds);
-  },
-
-  async getHashByJobId(jobId: string): Promise<string | null> {
-    return redis.get(`job:${jobId}`);
+    return value ? JSON.parse(value) : null;
   },
 } as const;

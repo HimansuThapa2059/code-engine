@@ -9,22 +9,21 @@ export const statusController = async (
   next: NextFunction
 ) => {
   try {
-    const jobId = req.params["jobId"];
-    if (!jobId) {
-      throw new ValidationError("Job ID is required", null);
+    const { hashId } = req.params;
+
+    if (!hashId || typeof hashId !== "string") {
+      throw new ValidationError("Valid Hash is required", null);
     }
 
-    const hash = await resultCache.getHashByJobId(jobId);
-    if (!hash) {
+    const cached = await resultCache.get(hashId);
+    if (!cached) {
       throw new NotFoundError("Job not found or expired");
     }
 
-    const cached = await resultCache.getByHash(hash);
-    if (!cached) {
-      throw new NotFoundError("Job result expired");
-    }
-
-    handleResponse(res, 200, "Job status fetched", cached);
+    handleResponse(res, 200, "Code status fetched", {
+      ...cached,
+      jobId: hashId,
+    });
   } catch (err) {
     next(err);
   }

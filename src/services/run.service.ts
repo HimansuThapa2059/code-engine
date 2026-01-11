@@ -24,12 +24,12 @@ export const runService = async ({
 }: RunServiceProps): Promise<RunServiceResult> => {
   const hash = hashCode(language, code);
 
-  const cached = await resultCache.getByHash(hash);
-  if (cached && (cached.status === "success" || cached.status === "error")) {
+  const cached = await resultCache.get(hash);
+  if (cached) {
     return {
-      cached: true,
-      jobId: cached.jobId,
+      jobId: hash,
       status: cached.status,
+      cached: cached.status === "success" || cached.status === "error",
       ...(cached.result && { result: cached.result }),
       ...(cached.error && { error: cached.error }),
     };
@@ -41,19 +41,9 @@ export const runService = async ({
     throw new ConflictError("Queue is full, please try again later");
   }
 
-  const job = await runQueue.add(
-    "run",
-    { language, code, hash },
-    { jobId: `job-${language}-${Date.now()}` }
-  );
+  await runQueue.add("run", { language, code, hash }, { jobId: hash });
 
-  await resultCache.setByHash(
-    hash,
-    { jobId: String(job.id), status: "queued" },
-    config.cacheTTLSeconds
-  );
+  await resultCache.set(hash, { status: "queued" }, config.cacheTTLSeconds);
 
-  await resultCache.setJobMapping(String(job.id), hash, config.cacheTTLSeconds);
-
-  return { jobId: String(job.id), status: "queued", cached: false };
+  return { jobId: hash, status: "queued", cached: false };
 };

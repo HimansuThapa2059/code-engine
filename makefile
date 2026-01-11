@@ -12,3 +12,6 @@ remove-redis:
 	docker rm engine-redis || true
 
 restart-redis: remove-redis redis
+
+cli-redis:
+	docker exec -it engine-redis redis-cli

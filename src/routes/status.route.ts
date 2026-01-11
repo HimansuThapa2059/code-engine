@@ -3,4 +3,4 @@ import { statusController } from "../controllers/status.controller";
 
 export const statusRouter = Router();
 
-statusRouter.get("/status/:jobId", statusController);
+statusRouter.get("/status/:hashId", statusController);

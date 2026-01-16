@@ -1,16 +1,18 @@
 import { runQueue } from "../queues/run.queue";
-import { resultCache } from "../cache/resultCache";
-import { hashCode } from "../utils/createHash";
-import { JobStatus } from "../types/types";
+import { redis, resultCache } from "../cache/resultCache";
 import { ConflictError } from "../utils/errors";
+import { hashCode } from "../utils/createHash";
 import { config } from "../config";
+import { JobStatus } from "../types/types";
 
-type RunServiceProps = {
+const QUEUE_SIZE_KEY = "run:queue:size";
+
+export type RunServiceProps = {
   language: string;
   code: string;
 };
 
-type RunServiceResult = {
+export type RunServiceResult = {
   jobId: string;
   status: JobStatus;
   result?: string;
@@ -18,12 +20,13 @@ type RunServiceResult = {
   cached: boolean;
 };
 
-export const runService = async ({
+export async function runService({
   language,
   code,
-}: RunServiceProps): Promise<RunServiceResult> => {
+}: RunServiceProps): Promise<RunServiceResult> {
   const hash = hashCode(language, code);
 
+  // 1. Check cache
   const cached = await resultCache.get(hash);
   if (cached) {
     return {
@@ -35,15 +38,28 @@ export const runService = async ({
     };
   }
 
-  const waiting = await runQueue.getWaitingCount();
-  const active = await runQueue.getActiveCount();
-  if (waiting + active >= config.maxQueueSize) {
+  // 2. Increment queue size counter
+  // Store how many jobs are already in queue (running + queued)
+  const current = await redis.incr(QUEUE_SIZE_KEY);
+  if (current > config.maxQueueSize) {
+    await redis.decr(QUEUE_SIZE_KEY);
     throw new ConflictError("Queue is full, please try again later");
   }
 
-  await runQueue.add("run", { language, code, hash }, { jobId: hash });
+  // 3. Add job to BullMQ queue
+  try {
+    await runQueue.add(
+      "run",
+      { language, code, hash },
+      { jobId: hash, removeDependencyOnFailure: true, removeOnFail: true }
+    );
+  } catch (err) {
+    await redis.decr(QUEUE_SIZE_KEY);
+    throw err;
+  }
 
+  // 4. Set queued status in cache
   await resultCache.set(hash, { status: "queued" }, config.cacheTTLSeconds);
 
   return { jobId: hash, status: "queued", cached: false };
-};
+}

@@ -3,7 +3,7 @@ import { config } from "./config";
 import { logger } from "./logger";
 import { setLogLevel } from "./logger/logger";
 import { runQueue } from "./queues/run.queue";
-import { runWorker } from "./workers/run.worker";
+import { executionWorker } from "./workers/execution.worker";
 
 setLogLevel(config.logLevel);
 
@@ -14,7 +14,7 @@ const server = app.listen(config.port, () => {
 const shutdown = async (signal: string) => {
   logger.warn(`${signal} received, shutting down...`);
 
-  await runWorker.close();
+  await executionWorker.close();
   await runQueue.close();
   server.close(() => process.exit(0));
 };

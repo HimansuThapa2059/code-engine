@@ -12,7 +12,7 @@ afterAll(async () => {
 
 describe("Parallel deduplication", () => {
   it("deduplicates identical code under concurrency", async () => {
-    const payload = { language: "ts", code: "console.log('x')" };
+    const payload = { language: "javascript", code: "console.log('x')" };
 
     const jobs = await Promise.all(
       Array.from({ length: 10 }, () => runJob(payload))

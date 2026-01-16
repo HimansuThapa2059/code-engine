@@ -1,20 +1,23 @@
 import { api } from "./apiClient";
 
-export async function waitForJob(jobId: string, timeout = 15000) {
+export async function waitForJob(jobId: string, timeout = 40000) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
     try {
       const res = await api.get(`/status/${jobId}`);
-      const status = res.data.data.status;
-      if (status === "success" || status === "error") return res.data.data;
-    } catch (e: any) {
-      if (e.response?.status === 404) {
-        // job not yet ready, keep polling
-      } else {
-        throw e;
+      const data = res.data.data;
+
+      if (
+        data.status === "success" ||
+        data.status === "error" ||
+        data.status === "timeout"
+      ) {
+        return data;
       }
+    } catch (e: any) {
+      if (e.response?.status !== 404) throw e;
     }
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 1000));
   }
-  throw new Error("Timeout waiting for job result");
+  throw new Error(`Timeout waiting for job ${jobId} in test`);
 }

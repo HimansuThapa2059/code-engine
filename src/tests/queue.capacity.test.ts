@@ -13,8 +13,8 @@ describe("Queue capacity", () => {
   it("rejects when queue is full", async () => {
     const requests = Array.from({ length: 50 }, (_, i) =>
       runJob({
-        language: "ts",
-        code: `"job-${i}"`,
+        language: "javascript",
+        code: `console.log("job-${i}")`,
       })
     );
 

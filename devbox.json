@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.16.0/.schema/devbox.schema.json",
+  "packages": [
+    "git@latest",
+    "nodejs@24.11.1",
+    "go-task@3.38.0",
+    "kind@0.24.0",
+    "kubectl@1.31.0",
+    "kubectx@0.9.5",
+    "kubernetes-helm@3.15.0",
+    "stern@1.30.0",
+    "redis@7.2.4",
+    "yq-go@4.44.2",
+    "jq@1.7.1"
+  ],
+  "shell": {
+    "init_hook": ["echo '🚀 Code Engine K8s Environment Loaded'"]
+  }
+}

@@ -1,0 +1,52 @@
+version: "3"
+
+vars:
+  NAMESPACE: code-engine
+  CLUSTER_NAME: code-engine
+
+tasks:
+  default:
+    cmds:
+      - task: list
+
+  list:
+    desc: List all available tasks
+    cmds:
+      - task --list
+
+  cluster:create:
+    desc: Create Kind cluster
+    cmds:
+      - kind create cluster --name {{.CLUSTER_NAME}} --config kind-config.yaml
+      - kubectl cluster-info --context kind-{{.CLUSTER_NAME}}
+      - task k8s:namespace
+
+  cluster:destroy:
+    desc: Delete the Kind cluster
+    cmds:
+      - kind delete cluster --name {{.CLUSTER_NAME}} || true
+
+  k8s:namespace:
+    desc: Apply namespace manifest
+    cmds:
+      - kubectl apply -f ./k8s/common/namespace.yaml
+      - kubens {{.NAMESPACE}}
+
+  k8s:apply:
+    desc: Apply all other k8s manifests from /k8s folder
+    cmds:
+      - kubectl apply -f k8s/common/
+      - kubectl apply -f k8s/redis/
+
+  kind:load:
+    desc: Load local runners to kind
+    cmds:
+      - kind load docker-image myregistry/runner-js:latest --name code-engine
+      - kind load docker-image myregistry/runner-ts:latest --name code-engine
+      - kind load docker-image myregistry/runner-go:latest --name code-engine
+      - kind load docker-image myregistry/runner-python:latest --name code-engine
+
+  redis-port-forward:
+    desc: This frowards the redis service port to the host machine
+    cmds:
+      - kubectl port-forward svc/redis 6379:6379 -n code-engine

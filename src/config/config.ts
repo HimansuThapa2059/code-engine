@@ -30,6 +30,9 @@ export type Config = Readonly<{
   redisPort: number;
   redisPassword?: string;
   redisDB: number;
+
+  // K8s
+  ttlAfterFinished: number; // sec
 }>;
 
 export const config: Config = Object.freeze({
@@ -73,4 +76,10 @@ export const config: Config = Object.freeze({
   redisPort: parseNumber(requireEnv("REDIS_PORT", "6379"), "REDIS_PORT"),
   redisPassword: requireEnv("REDIS_PASSWORD", ""),
   redisDB: parseNumber(requireEnv("REDIS_DB", "0"), "REDIS_DB"),
+
+  // K8s
+  ttlAfterFinished: parseNumber(
+    requireEnv("TTL_AFTER_FINISHED", "60"),
+    "TTL_AFTER_FINISHED"
+  ),
 });

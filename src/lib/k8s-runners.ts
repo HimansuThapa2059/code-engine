@@ -1,6 +1,10 @@
 import { config } from "../config";
 import { coreV1 } from "./k8s";
 import { languages } from "./language";
+import fs from "fs";
+import path from "path";
+import yaml from "js-yaml";
+import { V1Pod } from "@kubernetes/client-node";
 
 interface CreateRunnerPodParams {
   language: string;
@@ -16,44 +20,20 @@ export const createRunnerPod = async ({
   if (!langConfig) throw new Error(`Unsupported language: ${language}`);
 
   const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
-  const ttlAfterFinished = config.ttlAfterFinished;
 
-  const pod = {
-    apiVersion: "v1",
-    kind: "Pod",
-    metadata: {
-      generateName: `run-${language.toLowerCase()}-`,
-      namespace: "code-engine",
-      labels: { app: "code-runner" },
-    },
-    spec: {
-      ttlSecondsAfterFinished: ttlAfterFinished,
-      activeDeadlineSeconds: execTimeoutSeconds,
-      restartPolicy: "Never",
-      containers: [
-        {
-          name: "runner",
-          image: langConfig.image,
-          imagePullPolicy: "IfNotPresent",
-          env: [
-            { name: "USER_CODE_B64", value: base64code },
-            {
-              name: "EXEC_TIMEOUT_SECONDS",
-              value: String(execTimeoutSeconds),
-            },
-            { name: "MAX_OUTPUT_BYTES", value: "20000" },
-          ],
-          resources: {
-            limits: { cpu: "200m", memory: "128Mi" },
-          },
-          securityContext: {
-            runAsNonRoot: true,
-            runAsUser: 1000,
-          },
-        },
-      ],
-    },
-  };
+  const templatePath = path.resolve(
+    __dirname,
+    "../../k8s/templates/runner-pod.yaml"
+  );
+
+  let fileContent = fs.readFileSync(templatePath, "utf8");
+  fileContent = fileContent
+    .replace(/\${LANGUAGE}/g, language.toLowerCase())
+    .replace(/\${IMAGE}/g, langConfig.image)
+    .replace(/\${USER_CODE_B64}/g, base64code)
+    .replace(/\${TIMEOUT}/g, String(execTimeoutSeconds));
+
+  const pod = yaml.load(fileContent) as V1Pod;
 
   const res = await coreV1.createNamespacedPod({
     namespace: "code-engine",

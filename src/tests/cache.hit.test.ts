@@ -12,7 +12,7 @@ afterAll(async () => {
 
 describe("Cache hit after completion", () => {
   it("returns cached result after job finishes", async () => {
-    const payload = { language: "ts", code: "42" };
+    const payload = { language: "javascript", code: "42" };
 
     const job = await runJob(payload);
     await waitForJob(job.jobId);

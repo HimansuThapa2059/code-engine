@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: code-engine
+  labels:
+    project: code-engine
+    environment: dev
+  annotations:
+    purpose: "Isolate all workloads for the Code Engine project"

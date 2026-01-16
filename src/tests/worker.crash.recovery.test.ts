@@ -12,7 +12,7 @@ afterAll(async () => {
 
 describe("Worker recovery", () => {
   it("does not leave job stuck in running state", async () => {
-    const payload = { language: "ts", code: "throw new Error()" };
+    const payload = { language: "javascript", code: "throw new Error()" };
 
     const job = await runJob(payload);
 

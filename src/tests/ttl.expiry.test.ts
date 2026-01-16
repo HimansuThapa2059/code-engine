@@ -13,7 +13,7 @@ afterAll(async () => {
 
 describe("TTL expiration", () => {
   it("returns 404 after cache expires", async () => {
-    const payload = { language: "ts", code: "console.log('ttl')" };
+    const payload = { language: "javascript", code: "console.log('ttl')" };
     const job = await runJob(payload);
     await waitForJob(job.jobId, 30000);
 

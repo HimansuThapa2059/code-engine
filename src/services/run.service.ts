@@ -28,7 +28,7 @@ export async function runService({
 
   // 1. Check cache
   const cached = await resultCache.get(hash);
-  if (cached) {
+  if (cached && cached.status !== "timeout") {
     return {
       jobId: hash,
       status: cached.status,
@@ -58,8 +58,12 @@ export async function runService({
     throw err;
   }
 
+  const existing = await resultCache.get(hash);
+
   // 4. Set queued status in cache
-  await resultCache.set(hash, { status: "queued" }, config.cacheTTLSeconds);
+  if (!existing) {
+    await resultCache.set(hash, { status: "queued" }, config.cacheTTLSeconds);
+  }
 
   return { jobId: hash, status: "queued", cached: false };
 }

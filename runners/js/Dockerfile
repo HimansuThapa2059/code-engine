@@ -1,5 +1,8 @@
 FROM node:24-alpine
 
+# Install coreutils to get stdbuf
+RUN apk add --no-cache coreutils
+
 RUN adduser -D sandbox
 
 RUN mkdir -p /home/sandbox && chown -R sandbox:sandbox /home/sandbox

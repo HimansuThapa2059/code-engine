@@ -4,6 +4,7 @@ import { runQueue } from "../queues/run.queue";
 import { handleResponse } from "../utils/responseHandler";
 import { NotFoundError, ValidationError } from "../utils/errors";
 import { config } from "../config";
+import { StreamPacket } from "../types/api";
 
 export const statusController = async (
   req: Request,
@@ -21,6 +22,7 @@ export const statusController = async (
     let cached = await resultCache.get(hashId);
     if (!cached) throw new NotFoundError("Job not found");
 
+    // Reconcile state: sync cache if Redis and BullMQ have diverged
     if (cached.status === "running") {
       const job = await runQueue.getJob(hashId);
       const state = await job?.getState();
@@ -32,31 +34,47 @@ export const statusController = async (
     }
 
     if (!isStream) {
-      handleResponse(res, 200, "Fetched", { ...cached, jobId: hashId });
+      handleResponse(res, 200, "Fetched", {
+        jobId: hashId,
+        status: cached.status,
+        result: cached.result || "",
+        ...(cached.error?.trim() ? { error: cached.error } : {}),
+      });
       return;
     }
 
+    // Initialize NDJSON stream
     res.setHeader("Content-Type", "application/x-ndjson");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("X-Accel-Buffering", "no");
     res.setHeader("Connection", "keep-alive");
-    res.flushHeaders();
+    if (res.flushHeaders) res.flushHeaders();
 
-    const writeAndFlush = async (msg: any) => {
+    const writeAndFlush = (msg: StreamPacket) => {
       res.write(JSON.stringify(msg) + "\n");
       // @ts-ignore
       if (res.flush) res.flush();
-      await new Promise((r) => setTimeout(r, 15));
     };
 
-    await writeAndFlush({
+    writeAndFlush({
       type: "status",
       status: cached.status,
       jobId: hashId,
+      output: null,
+      error: cached.error || null,
     });
+
+    // Replay buffered logs for late subscribers
     if (cached.result) {
-      for (const line of cached.result.split("\n")) {
-        if (line) await writeAndFlush({ type: "stdout", text: line + "\n" });
+      const lines = cached.result.split("\n");
+      for (const line of lines) {
+        if (line.trim()) {
+          writeAndFlush({
+            type: cached.status === "error" ? "stderr" : "stdout",
+            text: line + "\n",
+            jobId: hashId,
+          });
+        }
       }
     }
 
@@ -65,19 +83,28 @@ export const statusController = async (
       return;
     }
 
-    const unsubscribe = await resultCache.subscribe(hashId, async (msgStr) => {
-      const msg = JSON.parse(msgStr);
-      await writeAndFlush(msg);
+    const unsubscribe = await resultCache.subscribe(hashId, (msgData) => {
+      let msg: StreamPacket;
+      try {
+        msg = typeof msgData === "string" ? JSON.parse(msgData) : msgData;
+      } catch (e) {
+        return;
+      }
+
+      writeAndFlush(msg);
+
       if (
         msg.type === "status" &&
         ["success", "error", "timeout"].includes(msg.status)
       ) {
-        unsubscribe();
+        if (unsubscribe) unsubscribe();
         res.end();
       }
     });
 
-    req.on("close", () => unsubscribe());
+    req.on("close", () => {
+      if (unsubscribe) unsubscribe();
+    });
   } catch (err) {
     next(err);
   }

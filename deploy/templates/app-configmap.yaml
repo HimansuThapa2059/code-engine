@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: code-engine-config
+  namespace: {{ .Release.Namespace }}
+data:
+  PORT: {{ .Values.app.port | quote }}
+  LOG_LEVEL: {{ .Values.app.logLevel | quote }}
+  MAX_CODE_SIZE: {{ .Values.app.limits.maxCodeSize | quote }}
+  CODE_EXEC_TIMEOUT_MS: {{ .Values.app.limits.execTimeoutMs | quote }}
+  MAX_QUEUE_SIZE: {{ .Values.app.queue.maxSize | quote }}
+  WORKER_CONCURRENCY: {{ .Values.app.queue.concurrency | quote }}
+  MAX_WORKER_RETRIES: {{ .Values.app.queue.maxRetries | quote }}
+  BACKOFF_DELAY_MS: {{ .Values.app.queue.backoffDelayMs | quote }}
+  CACHE_TTL_SECONDS: {{ .Values.app.cache.ttlSeconds | quote }}
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"

@@ -1,6 +1,7 @@
 import Redis from "ioredis";
 import { CachedResult } from "../types/types";
 import { config } from "../config";
+import { StreamPacket } from "../types/api";
 
 const createRedisClient = () =>
   new Redis({
@@ -16,10 +17,6 @@ const pub = createRedisClient();
 const sub = createRedisClient();
 
 export const resultCache = {
-  async set(hash: string, value: CachedResult, ttl: number): Promise<void> {
-    await redis.set(`hash:${hash}`, JSON.stringify(value), "EX", ttl);
-  },
-
   async get(hash: string): Promise<CachedResult | null> {
     const [statusData, logs] = await Promise.all([
       redis.get(`hash:${hash}`),
@@ -30,19 +27,28 @@ export const resultCache = {
 
     const data = JSON.parse(statusData) as CachedResult;
 
-    const finalResult: CachedResult = {
+    return {
       status: data.status,
+      result: logs ?? data.result ?? "",
+      error: data.error ?? "",
     };
-
-    const combinedLogs = logs ?? data.result;
-    if (combinedLogs) finalResult.result = combinedLogs;
-    if (data.error) finalResult.error = data.error;
-
-    return finalResult;
   },
 
-  async publish(hash: string, message: string): Promise<void> {
-    await pub.publish(`hash:${hash}`, message);
+  async set(hash: string, value: CachedResult, ttl: number): Promise<void> {
+    const payload = {
+      ...value,
+      result: value.result ?? "",
+      error: value.error ?? "",
+    };
+    await redis.set(`hash:${hash}`, JSON.stringify(payload), "EX", ttl);
+  },
+
+  async del(hash: string): Promise<void> {
+    await redis.del(`hash:${hash}`, `logs:${hash}`);
+  },
+
+  async publish(hash: string, packet: StreamPacket): Promise<void> {
+    await pub.publish(`hash:${hash}`, JSON.stringify(packet));
   },
 
   async subscribe(
@@ -50,20 +56,32 @@ export const resultCache = {
     callback: (msg: string) => void,
   ): Promise<() => void> {
     const channel = `hash:${hash}`;
+
     const handler = (ch: string, message: string) => {
       if (ch === channel) callback(message);
     };
+
     await sub.subscribe(channel);
     sub.on("message", handler);
+
     return async () => {
-      await sub.unsubscribe(channel);
       sub.removeListener("message", handler);
+
+      // Only unsubscribe from the Redis channel if no local listeners remain
+      if (sub.listenerCount("message") === 0) {
+        await sub.unsubscribe(channel);
+      }
     };
   },
 
   async appendLog(hash: string, text: string): Promise<void> {
+    if (!text) return;
     const key = `logs:${hash}`;
-    await redis.append(key, text);
-    await redis.expire(key, config.cacheTTLSeconds);
+
+    await redis
+      .pipeline()
+      .append(key, text)
+      .expire(key, config.cacheTTLSeconds)
+      .exec();
   },
 } as const;

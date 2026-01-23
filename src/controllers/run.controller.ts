@@ -8,7 +8,7 @@ import z from "zod";
 export const runController = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const parsed = runBodySchema.safeParse(req.body);
@@ -16,7 +16,7 @@ export const runController = async (
     if (!parsed.success) {
       throw new ValidationError(
         "Request body validation failed",
-        z.flattenError(parsed.error)
+        z.flattenError(parsed.error),
       );
     }
 
@@ -24,12 +24,12 @@ export const runController = async (
 
     if (job.cached) {
       handleResponse(res, 200, "Result served from cache.", job);
-    } else if (job.status === "queued") {
-      handleResponse(res, 202, "Code accepted and is being processed.", job);
+    } else if (job.status === "queued" || job.status === "running") {
+      handleResponse(res, 202, "Job is currently in progress.", job);
     } else {
-      handleResponse(res, 200, "Code execution result.", job);
+      handleResponse(res, 200, "Execution finished.", job);
     }
   } catch (err) {
-    return next(err);
+    next(err);
   }
 };

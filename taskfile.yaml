@@ -5,48 +5,37 @@ vars:
   CLUSTER_NAME: code-engine
 
 tasks:
-  default:
-    cmds:
-      - task: list
-
-  list:
-    desc: List all available tasks
-    cmds:
-      - task --list
-
   cluster:create:
-    desc: Create Kind cluster
+    desc: Create Kind cluster with node tiers and deploy infra
     cmds:
       - kind create cluster --name {{.CLUSTER_NAME}} --config kind-config.yaml
-      - kubectl cluster-info --context kind-{{.CLUSTER_NAME}}
-      - task k8s:namespace
+      - task: deploy
+
+  deploy:
+    desc: Deploy Infrastructure via Helm
+    cmds:
+      - |
+        helm upgrade --install code-engine-stack ./deploy \
+          --namespace {{.NAMESPACE}} \
+          --create-namespace \
+          --wait
 
   cluster:destroy:
-    desc: Delete the Kind cluster
+    desc: Tear down the cluster
     cmds:
-      - kind delete cluster --name {{.CLUSTER_NAME}} || true
-
-  k8s:namespace:
-    desc: Apply namespace manifest
-    cmds:
-      - kubectl apply -f ./k8s/common/namespace.yaml
-      - kubens {{.NAMESPACE}}
-
-  k8s:apply:
-    desc: Apply all other k8s manifests from /k8s folder
-    cmds:
-      - kubectl apply -f k8s/common/
-      - kubectl apply -f k8s/redis/
-
-  kind:load:
-    desc: Load local runners to kind
-    cmds:
-      - kind load docker-image myregistry/runner-js:latest --name code-engine
-      - kind load docker-image myregistry/runner-ts:latest --name code-engine
-      - kind load docker-image myregistry/runner-go:latest --name code-engine
-      - kind load docker-image myregistry/runner-python:latest --name code-engine
+      - kind delete cluster --name {{.CLUSTER_NAME}}
 
   redis-port-forward:
-    desc: This frowards the redis service port to the host machine
+    desc: Forward Redis for local debugging/development
     cmds:
-      - kubectl port-forward svc/redis 6379:6379 -n code-engine
+      - kubectl port-forward svc/redis 6379:6379 -n {{.NAMESPACE}} --address 0.0.0.0
+
+  status:
+    desc: Check pod distribution across nodes
+    cmds:
+      - kubectl get pods -n {{.NAMESPACE}} -o wide
+
+  app-port-forward:
+    desc: Forward API to localhost:3000
+    cmds:
+      - kubectl port-forward svc/code-engine 3000:80 -n {{.NAMESPACE}} --address 0.0.0.0

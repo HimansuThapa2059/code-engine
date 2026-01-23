@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: code-engine
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: code-engine
+    project: {{ .Values.project }}
+spec:
+  replicas: {{ .Values.app.replicas }}
+  selector:
+    matchLabels:
+      app: code-engine
+  template:
+    metadata:
+      labels:
+        app: code-engine
+    spec:
+      serviceAccountName: code-engine-sa 
+      nodeSelector:
+        tier: management
+      containers:
+        - name: code-engine
+          image: {{ .Values.app.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: {{ .Values.app.port }}
+          envFrom:
+            - configMapRef:
+                name: code-engine-config
+          env:
+            - name: NODE_ENV
+              value: {{ .Values.env | quote }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: {{ .Values.app.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: {{ .Values.app.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}

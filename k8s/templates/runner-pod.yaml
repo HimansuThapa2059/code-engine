@@ -1,31 +1,60 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  generateName: run-${LANGUAGE}-
+  generateName: runner-${LANGUAGE}-
   namespace: code-engine
   labels:
     app: code-runner
+    project: code-engine
+    tier: runtime
 spec:
+  terminationGracePeriodSeconds: 0
   activeDeadlineSeconds: ${TIMEOUT}
   restartPolicy: Never
+  nodeSelector:
+    tier: runners
+  automountServiceAccountToken: false 
+  
   containers:
     - name: runner
       image: ${IMAGE}
-      imagePullPolicy: Always
-      env:
-        - name: USER_CODE_B64
-          value: "${USER_CODE_B64}"
-        - name: EXEC_TIMEOUT_SECONDS
-          value: "${TIMEOUT}"
-        - name: MAX_OUTPUT_BYTES
-          value: "20000"
-      resources:
-        requests:
-          cpu: "500m"
-          memory: "128Mi"
-        limits:
-          cpu: "1000m"
-          memory: "256Mi"
+      imagePullPolicy: IfNotPresent
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 3000
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+            
+      env:
+        - name: USER_CODE_B64
+          value: "${USER_CODE_B64}"
+${DYNAMIC_ENV}
+          
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          echo $USER_CODE_B64 | base64 -d > /tmp/code.${EXT}
+          
+          set -e
+          ${PRE_RUN_SCRIPT} timeout ${TIMEOUT}s ${COMMAND}
+          
+      volumeMounts:
+        - name: tmp-storage
+          mountPath: /tmp
+          
+      resources:
+        limits:
+          cpu: "${CPU_LIMIT}"
+          memory: "${MEM_LIMIT}"
+          ephemeral-storage: "100Mi"
+        requests:
+          cpu: "100m"
+          memory: "64Mi"
+
+  volumes:
+    - name: tmp-storage
+      emptyDir: {}

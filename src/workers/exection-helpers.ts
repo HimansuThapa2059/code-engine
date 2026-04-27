@@ -1,37 +1,43 @@
-import { resultCache } from "../cache/resultCache";
 import { config } from "../config";
 import { coreV1, watch } from "../lib/k8s";
-import { JobStatus } from "../types/types";
-import { StreamPacket } from "../types/api";
 
-export const waitForPodCompletion = async (name: string): Promise<string> => {
+export type PodCompletion = {
+  phase: string;
+  reason?: string;
+  exitCode?: number;
+};
+
+export const waitForPodCompletion = async (
+  name: string,
+): Promise<PodCompletion> => {
   const start = Date.now();
-  while (Date.now() - start < config.codeExecTimeoutMs) {
+  const podWaitTimeoutMs =
+    config.codeExecTimeoutMs + config.podDeadlineBufferSeconds * 1000;
+
+  while (Date.now() - start < podWaitTimeoutMs) {
     const res = await coreV1.readNamespacedPodStatus({
       namespace: "code-engine",
       name,
     });
     const phase = res.status?.phase || "Unknown";
-    if (phase === "Succeeded" || phase === "Failed") return phase;
+    const terminated = res.status?.containerStatuses?.find(
+      (container) => container.name === "runner",
+    )?.state?.terminated;
+
+    if (phase === "Succeeded" || phase === "Failed") {
+      const reason = terminated?.reason ?? res.status?.reason;
+      const exitCode = terminated?.exitCode;
+
+      return {
+        phase,
+        ...(reason ? { reason } : {}),
+        ...(exitCode !== undefined ? { exitCode } : {}),
+      };
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
-  return "Timeout";
-};
 
-export const notifyStatus = async (
-  hash: string,
-  status: JobStatus,
-  error?: string,
-) => {
-  const packet: StreamPacket = {
-    type: "status",
-    status,
-    jobId: hash,
-    output: null,
-    error: error || null,
-  };
-
-  await resultCache.publish(hash, packet);
+  return { phase: "Timeout" };
 };
 
 export async function waitForPodRunning(podName: string): Promise<void> {

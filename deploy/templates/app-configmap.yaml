@@ -8,6 +8,7 @@ data:
   LOG_LEVEL: {{ .Values.app.logLevel | quote }}
   MAX_CODE_SIZE: {{ .Values.app.limits.maxCodeSize | quote }}
   CODE_EXEC_TIMEOUT_MS: {{ .Values.app.limits.execTimeoutMs | quote }}
+  POD_DEADLINE_BUFFER_SECONDS: {{ .Values.app.limits.podDeadlineBufferSeconds | quote }}
   MAX_QUEUE_SIZE: {{ .Values.app.queue.maxSize | quote }}
   WORKER_CONCURRENCY: {{ .Values.app.queue.concurrency | quote }}
   MAX_WORKER_RETRIES: {{ .Values.app.queue.maxRetries | quote }}

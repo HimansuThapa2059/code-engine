@@ -18,6 +18,7 @@ describe("Worker recovery", () => {
 
     const result = await waitForJob(job.jobId, 30000);
 
-    expect(["success", "error"]).toContain(result.status);
+    expect(result.status).toBe("error");
+    expect(result.jobId).toBe(job.jobId);
   }, 35000);
 });

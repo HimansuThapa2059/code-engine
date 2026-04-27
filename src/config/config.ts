@@ -1,10 +1,18 @@
 import "./env";
 import { LogLevel } from "../logger";
-import { requireEnv, parseNumber, parseSize } from "../utils/envParsers";
+import {
+  optionalEnv,
+  parseEnum,
+  parseNonNegativeNumber,
+  parsePositiveNumber,
+  parseSize,
+  requireEnv,
+} from "../utils/envParsers";
 
 function parseLogLevel(value: string): LogLevel {
-  const key = value.toUpperCase() as keyof typeof LogLevel;
-  return LogLevel[key] ?? LogLevel.INFO;
+  return LogLevel[
+    parseEnum(value, "LOG_LEVEL", ["DEBUG", "INFO", "WARN", "ERROR"])
+  ];
 }
 
 export type Config = Readonly<{
@@ -15,6 +23,7 @@ export type Config = Readonly<{
   // Code limits
   maxCodeSizeBytes: number;
   codeExecTimeoutMs: number;
+  podDeadlineBufferSeconds: number;
 
   // Queue / Worker
   maxQueueSize: number;
@@ -28,49 +37,53 @@ export type Config = Readonly<{
   // Redis
   redisHost: string;
   redisPort: number;
-  redisPassword?: string;
+  redisPassword: string | undefined;
   redisDB: number;
 }>;
 
 export const config: Config = Object.freeze({
   // Server
-  port: parseNumber(requireEnv("PORT", "3000"), "PORT"),
+  port: parsePositiveNumber(requireEnv("PORT", "3000"), "PORT"),
   logLevel: parseLogLevel(requireEnv("LOG_LEVEL", "INFO")),
 
   // Code limits
-  maxCodeSizeBytes: parseSize(requireEnv("MAX_CODE_SIZE", "50kb")),
-  codeExecTimeoutMs: parseNumber(
+  maxCodeSizeBytes: parseSize(requireEnv("MAX_CODE_SIZE", "50kb"), "MAX_CODE_SIZE"),
+  codeExecTimeoutMs: parsePositiveNumber(
     requireEnv("CODE_EXEC_TIMEOUT_MS", "10000"),
     "CODE_EXEC_TIMEOUT_MS"
   ),
+  podDeadlineBufferSeconds: parseNonNegativeNumber(
+    requireEnv("POD_DEADLINE_BUFFER_SECONDS", "5"),
+    "POD_DEADLINE_BUFFER_SECONDS"
+  ),
 
   // Queue / Worker
-  maxQueueSize: parseNumber(
+  maxQueueSize: parsePositiveNumber(
     requireEnv("MAX_QUEUE_SIZE", "20"),
     "MAX_QUEUE_SIZE"
   ),
-  workerConcurrency: parseNumber(
+  workerConcurrency: parsePositiveNumber(
     requireEnv("WORKER_CONCURRENCY", "5"),
     "WORKER_CONCURRENCY"
   ),
-  maxWorkerRetries: parseNumber(
+  maxWorkerRetries: parseNonNegativeNumber(
     requireEnv("MAX_WORKER_RETRIES", "3"),
     "MAX_WORKER_RETRIES"
   ),
-  backoffDelayMs: parseNumber(
+  backoffDelayMs: parseNonNegativeNumber(
     requireEnv("BACKOFF_DELAY_MS", "5000"),
     "BACKOFF_DELAY_MS"
   ),
 
   // Cache
-  cacheTTLSeconds: parseNumber(
+  cacheTTLSeconds: parsePositiveNumber(
     requireEnv("CACHE_TTL_SECONDS", "900"),
     "CACHE_TTL_SECONDS"
   ),
 
   // Redis
   redisHost: requireEnv("REDIS_HOST", "localhost"),
-  redisPort: parseNumber(requireEnv("REDIS_PORT", "6379"), "REDIS_PORT"),
-  redisPassword: requireEnv("REDIS_PASSWORD", ""),
-  redisDB: parseNumber(requireEnv("REDIS_DB", "0"), "REDIS_DB"),
+  redisPort: parsePositiveNumber(requireEnv("REDIS_PORT", "6379"), "REDIS_PORT"),
+  redisPassword: optionalEnv("REDIS_PASSWORD"),
+  redisDB: parseNonNegativeNumber(requireEnv("REDIS_DB", "0"), "REDIS_DB"),
 });

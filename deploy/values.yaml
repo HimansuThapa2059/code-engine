@@ -17,6 +17,7 @@ app:
   limits:
     maxCodeSize: 50kb
     execTimeoutMs: 10000
+    podDeadlineBufferSeconds: 5
 
   queue:
     maxSize: 20

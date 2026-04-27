@@ -16,10 +16,17 @@ export const executionWorker = new Worker(
   "run",
   async (job) => {
     const { language, code, hash } = job.data;
+    const jobContext = {
+      jobId: hash,
+      language,
+      queueJobId: job.id,
+    };
     let podName: string | undefined;
     let fullOutput = "";
     let logRequest: any;
     let isTruncated = false;
+
+    logger.info("Execution started", jobContext);
 
     await resultCache.set(
       hash,
@@ -41,7 +48,17 @@ export const executionWorker = new Worker(
 
       if (!podName) throw new Error("Failed to initialize runner pod");
 
+      logger.info("Runner pod created", {
+        ...jobContext,
+        podName,
+      });
+
       await waitForPodRunning(podName);
+
+      logger.info("Runner pod entered running state", {
+        ...jobContext,
+        podName,
+      });
 
       const logSource = new Log(kc);
       const logStream = new stream.PassThrough();
@@ -59,6 +76,11 @@ export const executionWorker = new Worker(
           const msg = "\n[Log truncated for size...]\n";
           fullOutput += msg;
           await resultCache.appendLog(hash, msg);
+          logger.warn("Execution log truncated", {
+            ...jobContext,
+            podName,
+            maxLogSize: MAX_LOG_SIZE,
+          });
         }
       });
 
@@ -70,14 +92,19 @@ export const executionWorker = new Worker(
         { follow: true, pretty: false, timestamps: false },
       );
 
-      const finalPhase = await waitForPodCompletion(podName);
+      const completion = await waitForPodCompletion(podName);
 
       // Brief delay to ensure log stream flushes final buffers
       await new Promise((resolve) => setTimeout(resolve, 500));
       if (logRequest) logRequest.abort();
 
-      const isTimeout = finalPhase === "Timeout";
-      const isSuccess = finalPhase === "Succeeded";
+      const isTimeout =
+        completion.phase === "Timeout" ||
+        completion.reason === "DeadlineExceeded" ||
+        completion.exitCode === 124 ||
+        completion.exitCode === 137 ||
+        completion.exitCode === 143;
+      const isSuccess = completion.phase === "Succeeded";
       const finalStatus: JobStatus = isTimeout
         ? "timeout"
         : isSuccess
@@ -88,7 +115,12 @@ export const executionWorker = new Worker(
       if (isTimeout) {
         errorMessage = `Execution timed out (Limit: ${config.codeExecTimeoutMs}ms)`;
       } else if (!isSuccess) {
-        errorMessage = `Container exited with status: ${finalPhase}`;
+        errorMessage =
+          completion.reason && completion.exitCode !== undefined
+            ? `Container exited with status: ${completion.phase} (${completion.reason}, exit ${completion.exitCode})`
+            : completion.reason
+              ? `Container exited with status: ${completion.phase} (${completion.reason})`
+              : `Container exited with status: ${completion.phase}`;
       }
 
       await resultCache.set(
@@ -107,6 +139,15 @@ export const executionWorker = new Worker(
         jobId: hash,
         output: null,
         error: errorMessage,
+      });
+
+      logger.info("Execution finished", {
+        ...jobContext,
+        podName,
+        finalStatus,
+        phase: completion.phase,
+        reason: completion.reason ?? null,
+        exitCode: completion.exitCode ?? null,
       });
     } catch (err: any) {
       let crashLogs = "";
@@ -128,7 +169,10 @@ export const executionWorker = new Worker(
             }
           }
         } catch (logErr) {
-          logger.warn("Log fetch failed");
+          logger.warn("Log fetch failed", {
+            ...jobContext,
+            podName,
+          });
         }
       }
 
@@ -145,8 +189,21 @@ export const executionWorker = new Worker(
         output: null,
         error: displayError,
       });
+
+      logger.error("Execution failed", {
+        ...jobContext,
+        podName: podName ?? null,
+        error: displayError,
+        hasCrashLogs: Boolean(crashLogs),
+      });
     } finally {
-      if (podName) await deletePod(podName);
+      if (podName) {
+        await deletePod(podName);
+        logger.debug("Runner pod deleted", {
+          ...jobContext,
+          podName,
+        });
+      }
       await redis.decr(QUEUE_SIZE_KEY);
     }
   },

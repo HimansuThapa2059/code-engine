@@ -19,9 +19,12 @@ export const createRunnerPod = async ({
   if (!langConfig) throw new Error(`Unsupported language: ${language}`);
 
   const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
+  const podTimeoutSeconds =
+    execTimeoutSeconds + config.podDeadlineBufferSeconds;
   const templatePath = path.resolve(
     __dirname,
-    "../../k8s/templates/runner-pod.yaml",
+    "../../k8s/templates",
+    "runner-pod-custom.yaml",
   );
 
   let fileContent = fs.readFileSync(templatePath, "utf8");
@@ -41,15 +44,12 @@ export const createRunnerPod = async ({
     .replace(/\${LANGUAGE}/g, langKey)
     .replace(/\${IMAGE}/g, langConfig.image)
     .replace(/\${USER_CODE_B64}/g, base64code)
-    .replace(/\${TIMEOUT}/g, String(execTimeoutSeconds))
+    .replace(/\${RUN_TIMEOUT}/g, String(execTimeoutSeconds))
+    .replace(/\${POD_TIMEOUT}/g, String(podTimeoutSeconds))
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)
     .replace(/\${MEM_LIMIT}/g, langConfig.memoryLimit)
     .replace(/\${COMMAND}/g, fullRunCommand)
     .replace(/\${EXT}/g, langConfig.extension)
-    .replace(
-      /\${PRE_RUN_SCRIPT}/g,
-      langConfig.preRun ? `${langConfig.preRun} &&` : "",
-    )
     .replace("${DYNAMIC_ENV}", dynamicEnvYaml);
 
   const pod = yaml.load(fileContent) as V1Pod;

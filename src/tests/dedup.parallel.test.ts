@@ -19,8 +19,10 @@ describe("Parallel deduplication", () => {
     );
     const results = await Promise.all(jobs.map((j) => waitForJob(j.jobId)));
 
+    expect(new Set(jobs.map((j) => j.jobId)).size).toBe(1);
     expect(new Set(results.map((r) => r.jobId)).size).toBe(1);
-    expect(results[0].status).toMatch(/success|error/);
+    expect(results[0].status).toBe("success");
+    expect(results[0].result).toContain("x");
 
     const jobIds = await Promise.all(
       jobs.map((j) => waitForJob(j.jobId).then((r) => r.jobId))

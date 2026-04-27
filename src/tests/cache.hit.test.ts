@@ -12,15 +12,21 @@ afterAll(async () => {
 
 describe("Cache hit after completion", () => {
   it("returns cached result after job finishes", async () => {
-    const payload = { language: "javascript", code: "42" };
+    const payload = {
+      language: "javascript",
+      code: "console.log('cached result')",
+    };
 
     const job = await runJob(payload);
-    await waitForJob(job.jobId);
+    const firstResult = await waitForJob(job.jobId);
 
     const cachedJob = await runJob(payload);
-    const status = await waitForJob(cachedJob.jobId);
+    const cachedResult = await waitForJob(cachedJob.jobId);
 
     expect(cachedJob.cached).toBe(true);
-    expect(["success", "error"]).toContain(status.status);
+    expect(cachedJob.jobId).toBe(job.jobId);
+    expect(firstResult.status).toBe("success");
+    expect(cachedResult.status).toBe("success");
+    expect(cachedResult.result).toContain("cached result");
   });
 });

@@ -2,7 +2,7 @@ import { redis } from "../cache/resultCache";
 import { logger } from "../logger";
 import { executionWorker } from "./execution.worker";
 
-logger.info("⚙️ Worker process started. Waiting for jobs...");
+logger.info("Worker process started. Waiting for jobs.");
 
 const shutdown = async (signal: string) => {
   logger.warn(`${signal} received: Initiating graceful worker shutdown`);

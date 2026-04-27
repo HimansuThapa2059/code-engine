@@ -9,12 +9,13 @@ metadata:
     tier: runtime
 spec:
   terminationGracePeriodSeconds: 0
-  activeDeadlineSeconds: ${TIMEOUT}
+  activeDeadlineSeconds: ${POD_TIMEOUT}
   restartPolicy: Never
   nodeSelector:
     tier: runners
-  automountServiceAccountToken: false 
-  
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+
   containers:
     - name: runner
       image: ${IMAGE}
@@ -28,24 +29,20 @@ spec:
         capabilities:
           drop:
             - ALL
-            
+
       env:
         - name: USER_CODE_B64
           value: "${USER_CODE_B64}"
+        - name: CODE_FILE_NAME
+          value: "code.${EXT}"
+        - name: RUN_TIMEOUT_SECONDS
+          value: "${RUN_TIMEOUT}"
 ${DYNAMIC_ENV}
-          
-      command: ["/bin/sh", "-c"]
-      args:
-        - |
-          echo $USER_CODE_B64 | base64 -d > /tmp/code.${EXT}
-          
-          set -e
-          ${PRE_RUN_SCRIPT} timeout ${TIMEOUT}s ${COMMAND}
-          
+
       volumeMounts:
         - name: tmp-storage
           mountPath: /tmp
-          
+
       resources:
         limits:
           cpu: "${CPU_LIMIT}"

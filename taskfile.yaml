@@ -5,6 +5,24 @@ vars:
   CLUSTER_NAME: code-engine
 
 tasks:
+  runner:build:
+    desc: Build local JavaScript and Python runner images
+    cmds:
+      - docker build -f runners/javascript/Dockerfile -t code-engine/runner-javascript:latest .
+      - docker build -f runners/python/Dockerfile -t code-engine/runner-python:latest .
+
+  runner:load:
+    desc: Load local runner images into the Kind cluster
+    cmds:
+      - kind load docker-image code-engine/runner-javascript:latest --name {{.CLUSTER_NAME}}
+      - kind load docker-image code-engine/runner-python:latest --name {{.CLUSTER_NAME}}
+
+  runner:refresh:
+    desc: Rebuild and reload local runner images into Kind
+    cmds:
+      - task: runner:build
+      - task: runner:load
+
   cluster:create:
     desc: Create Kind cluster with node tiers and deploy infra
     cmds:

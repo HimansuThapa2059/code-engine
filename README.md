@@ -115,7 +115,7 @@ Example packets:
 ### 1. Clone the repository
 
 ```sh
-git clone <your-repo-url>
+git clone https://github.com/HimansuThapa2059/code-engine
 cd code-engine
 ```
 

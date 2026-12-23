@@ -102,8 +102,8 @@ export const executionWorker = new Worker(
         completion.phase === "Timeout" ||
         completion.reason === "DeadlineExceeded" ||
         completion.exitCode === 124 ||
-        completion.exitCode === 137 ||
         completion.exitCode === 143;
+      const isOutOfMemory = completion.reason === "OOMKilled";
       const isSuccess = completion.phase === "Succeeded";
       const finalStatus: JobStatus = isTimeout
         ? "timeout"
@@ -114,6 +114,8 @@ export const executionWorker = new Worker(
       let errorMessage: string | null = null;
       if (isTimeout) {
         errorMessage = `Execution timed out (Limit: ${config.codeExecTimeoutMs}ms)`;
+      } else if (isOutOfMemory) {
+        errorMessage = "Memory limit exceeded";
       } else if (!isSuccess) {
         errorMessage =
           completion.reason && completion.exitCode !== undefined

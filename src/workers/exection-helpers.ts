@@ -25,7 +25,7 @@ export const waitForPodCompletion = async (
     )?.state?.terminated;
 
     if (phase === "Succeeded" || phase === "Failed") {
-      const reason = terminated?.reason ?? res.status?.reason;
+      const reason = res.status?.reason ?? terminated?.reason;
       const exitCode = terminated?.exitCode;
 
       return {
@@ -50,10 +50,11 @@ export async function waitForPodRunning(podName: string): Promise<void> {
       (_phase, obj) => {
         const currentPhase = obj.status?.phase;
 
-        if (currentPhase === "Running" || currentPhase === "Succeeded") {
+        // Fast failing code can skip "Running", completion check handles it
+        if (["Running", "Succeeded", "Failed"].includes(currentPhase)) {
           watchReq.then((req) => req.abort());
           resolve();
-        } else if (currentPhase === "Failed" || currentPhase === "Unknown") {
+        } else if (currentPhase === "Unknown") {
           watchReq.then((req) => req.abort());
           reject(
             new Error(`Pod entered ${currentPhase} phase before starting logs`),

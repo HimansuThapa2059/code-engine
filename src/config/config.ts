@@ -39,6 +39,10 @@ export type Config = Readonly<{
   redisPort: number;
   redisPassword: string | undefined;
   redisDB: number;
+
+  // Admin
+  adminUsername: string;
+  adminPassword: string | undefined;
 }>;
 
 export const config: Config = Object.freeze({
@@ -86,4 +90,8 @@ export const config: Config = Object.freeze({
   redisPort: parsePositiveNumber(requireEnv("REDIS_PORT", "6379"), "REDIS_PORT"),
   redisPassword: optionalEnv("REDIS_PASSWORD"),
   redisDB: parseNonNegativeNumber(requireEnv("REDIS_DB", "0"), "REDIS_DB"),
+
+  // Admin
+  adminUsername: requireEnv("ADMIN_USERNAME", "admin"),
+  adminPassword: optionalEnv("ADMIN_PASSWORD"),
 });

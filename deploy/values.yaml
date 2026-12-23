@@ -28,6 +28,11 @@ app:
   cache:
     ttlSeconds: 900
 
+  # Queue dashboard is disabled if password is empty
+  admin:
+    username: admin
+    password: ""
+
 worker:
   replicas: 2
   resources:

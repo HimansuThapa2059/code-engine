@@ -31,6 +31,18 @@ spec:
           env:
             - name: NODE_ENV
               value: {{ .Values.env | quote }}
+            {{- if .Values.app.admin.password }}
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: code-engine-admin
+                  key: username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: code-engine-admin
+                  key: password
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /health/live

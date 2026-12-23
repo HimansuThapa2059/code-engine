@@ -8,6 +8,7 @@ import { config } from "./config";
 import { sendError } from "./types/api";
 import { rootRouter } from "./routes/root.route";
 import { healthRouter, runRouter, statusRouter } from "./routes";
+import { adminAuth } from "./middlewares/adminAuth";
 import { errorMiddleware } from "./middlewares/errorMiddleware";
 import { runQueue } from "./queues/run.queue";
 
@@ -23,15 +24,21 @@ app.use(runRouter);
 app.use(statusRouter);
 
 // Queue Monitoring (Bull-board)
-const serverAdapter = new ExpressAdapter();
-serverAdapter.setBasePath("/admin/queues");
+if (config.adminPassword) {
+  const serverAdapter = new ExpressAdapter();
+  serverAdapter.setBasePath("/admin/queues");
 
-createBullBoard({
-  queues: [new BullMQAdapter(runQueue)],
-  serverAdapter,
-});
+  createBullBoard({
+    queues: [new BullMQAdapter(runQueue)],
+    serverAdapter,
+  });
 
-app.use("/admin/queues", serverAdapter.getRouter());
+  app.use(
+    "/admin/queues",
+    adminAuth(config.adminUsername, config.adminPassword),
+    serverAdapter.getRouter(),
+  );
+}
 
 // Error Handling
 app.use((_req, res) => sendError(res, "Not found", 404));

@@ -26,4 +26,19 @@ describe("Queue capacity", () => {
 
     expect(queueFull.length).toBeGreaterThan(0);
   });
+
+  it("keeps the limit when requests are rejected", async () => {
+    const requests = Array.from({ length: 60 }, (_, i) =>
+      runJob({
+        language: "javascript",
+        code: `console.log("limit-${i}")`,
+      })
+    );
+
+    const results = await Promise.all(requests);
+    const accepted = results.filter((r) => r.status !== "queue_full");
+
+    // default limit is 20, small buffer for jobs finishing in between
+    expect(accepted.length).toBeLessThanOrEqual(25);
+  });
 });

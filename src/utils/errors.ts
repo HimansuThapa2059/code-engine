@@ -1,44 +1,41 @@
-export class NotFoundError extends Error {
-  status = 404;
-  constructor(message: string) {
+import { ApiErrorCode } from "../types/api";
+
+export class AppError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ApiErrorCode,
+    message: string,
+    readonly details?: unknown,
+  ) {
     super(message);
-    this.name = "NotFoundError";
+    this.name = new.target.name;
   }
 }
 
-export class ForbiddenError extends Error {
-  status = 403;
-  constructor(message: string) {
-    super(message);
-    this.name = "ForbiddenError";
+export class NotFoundError extends AppError {
+  constructor(code: ApiErrorCode, message: string) {
+    super(404, code, message);
   }
 }
 
-export class ConflictError extends Error {
-  status = 409;
-  constructor(message: string) {
-    super(message);
-    this.name = "ConflictError";
+export class UnauthorizedError extends AppError {
+  constructor(message = "Unauthorized") {
+    super(401, "UNAUTHORIZED", message);
   }
 }
 
-export class UnauthorizedError extends Error {
-  status = 401;
-
-  constructor(message: string = "Unauthorized") {
-    super(message);
-    this.name = "UnauthorizedError";
+export class ValidationError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super(400, "INVALID_REQUEST", message, details);
   }
 }
 
-export class ValidationError extends Error {
-  status: number;
-  errors: any;
-
-  constructor(message: string, errors: any) {
-    super(message);
-    this.name = "ValidationError";
-    this.status = 400;
-    this.errors = errors;
+export class QueueFullError extends AppError {
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      503,
+      "QUEUE_FULL",
+      `The queue is full. Try again in ${retryAfterSeconds} seconds.`,
+    );
   }
 }

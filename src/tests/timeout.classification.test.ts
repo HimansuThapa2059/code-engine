@@ -27,7 +27,7 @@ describe("Timeout classification", () => {
     const result = await waitForJob(job.jobId, 25000);
 
     expect(result.status).toBe("timeout");
-    expect(result.error).toContain("timed out");
+    expect(result.error.code).toBe("TIMEOUT");
     expect(result.result).toContain("loop 1");
   }, 30000);
 });

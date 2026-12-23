@@ -2,7 +2,7 @@ import { Worker } from "bullmq";
 import { Log } from "@kubernetes/client-node";
 import { redis, resultCache } from "../cache/resultCache";
 import { config } from "../config";
-import { JobStatus } from "../types/types";
+import { JobError, JobStatus } from "../types/types";
 import { coreV1, kc } from "../lib/k8s";
 import stream from "stream";
 import { createRunnerPod, deletePod } from "../lib/k8s-runners";
@@ -30,7 +30,7 @@ export const executionWorker = new Worker(
 
     await resultCache.set(
       hash,
-      { status: "running", result: "" },
+      { status: "running", result: "", error: null, exitCode: null },
       config.cacheTTLSeconds,
     );
 
@@ -38,8 +38,8 @@ export const executionWorker = new Worker(
       type: "status",
       status: "running",
       jobId: hash,
-      output: null,
       error: null,
+      exitCode: null,
     });
 
     try {
@@ -102,8 +102,8 @@ export const executionWorker = new Worker(
         completion.phase === "Timeout" ||
         completion.reason === "DeadlineExceeded" ||
         completion.exitCode === 124 ||
-        completion.exitCode === 137 ||
         completion.exitCode === 143;
+      const isOutOfMemory = completion.reason === "OOMKilled";
       const isSuccess = completion.phase === "Succeeded";
       const finalStatus: JobStatus = isTimeout
         ? "timeout"
@@ -111,16 +111,25 @@ export const executionWorker = new Worker(
           ? "success"
           : "error";
 
-      let errorMessage: string | null = null;
+      // The exit code of a timeout comes from the runner, not the user code
+      const exitCode = isTimeout ? null : (completion.exitCode ?? null);
+
+      let error: JobError | null = null;
       if (isTimeout) {
-        errorMessage = `Execution timed out (Limit: ${config.codeExecTimeoutMs}ms)`;
+        error = {
+          code: "TIMEOUT",
+          message: `Execution timed out (Limit: ${config.codeExecTimeoutMs}ms)`,
+        };
+      } else if (isOutOfMemory) {
+        error = { code: "OUT_OF_MEMORY", message: "Memory limit exceeded" };
       } else if (!isSuccess) {
-        errorMessage =
-          completion.reason && completion.exitCode !== undefined
-            ? `Container exited with status: ${completion.phase} (${completion.reason}, exit ${completion.exitCode})`
-            : completion.reason
-              ? `Container exited with status: ${completion.phase} (${completion.reason})`
-              : `Container exited with status: ${completion.phase}`;
+        error = {
+          code: "RUNTIME_ERROR",
+          message:
+            exitCode === null
+              ? "The program stopped unexpectedly"
+              : `The program stopped with exit code ${exitCode}`,
+        };
       }
 
       await resultCache.set(
@@ -128,7 +137,8 @@ export const executionWorker = new Worker(
         {
           status: finalStatus,
           result: fullOutput,
-          ...(errorMessage ? { error: errorMessage } : {}),
+          error,
+          exitCode,
         },
         config.cacheTTLSeconds,
       );
@@ -137,8 +147,8 @@ export const executionWorker = new Worker(
         type: "status",
         status: finalStatus,
         jobId: hash,
-        output: null,
-        error: errorMessage,
+        error,
+        exitCode,
       });
 
       logger.info("Execution finished", {
@@ -176,24 +186,27 @@ export const executionWorker = new Worker(
         }
       }
 
-      const displayError = crashLogs ? "Runtime Error" : err.message;
+      const error: JobError = {
+        code: "INTERNAL_ERROR",
+        message: "Something went wrong while running the code",
+      };
       await resultCache.set(
         hash,
-        { status: "error", result: crashLogs, error: displayError },
+        { status: "error", result: crashLogs, error, exitCode: null },
         config.cacheTTLSeconds,
       );
       await resultCache.publish(hash, {
         type: "status",
         status: "error",
         jobId: hash,
-        output: null,
-        error: displayError,
+        error,
+        exitCode: null,
       });
 
       logger.error("Execution failed", {
         ...jobContext,
         podName: podName ?? null,
-        error: displayError,
+        error: err.message,
         hasCrashLogs: Boolean(crashLogs),
       });
     } finally {
@@ -213,6 +226,7 @@ export const executionWorker = new Worker(
       port: config.redisPort,
       db: config.redisDB,
       maxRetriesPerRequest: null,
+      ...(config.redisPassword && { password: config.redisPassword }),
     },
     concurrency: config.workerConcurrency,
     lockDuration: config.codeExecTimeoutMs + 5000,

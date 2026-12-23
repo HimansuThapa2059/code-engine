@@ -1,10 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { resultCache } from "../cache/resultCache";
 import { runQueue } from "../queues/run.queue";
-import { handleResponse } from "../utils/responseHandler";
 import { NotFoundError, ValidationError } from "../utils/errors";
 import { config } from "../config";
-import { StreamPacket } from "../types/api";
+import { JobResponse, sendSuccess, StreamPacket } from "../types/api";
 
 export const statusController = async (
   req: Request,
@@ -16,11 +15,11 @@ export const statusController = async (
     const isStream = req.query["stream"] === "true";
 
     if (!hashId || typeof hashId !== "string") {
-      throw new ValidationError("Valid Hash ID is required", null);
+      throw new ValidationError("A valid job ID is required");
     }
 
     let cached = await resultCache.get(hashId);
-    if (!cached) throw new NotFoundError("Job not found");
+    if (!cached) throw new NotFoundError("JOB_NOT_FOUND", "Job not found");
 
     // Reconcile state: sync cache if Redis and BullMQ have diverged
     if (cached.status === "running") {
@@ -28,18 +27,22 @@ export const statusController = async (
       const state = await job?.getState();
 
       if (!job || state === "failed" || state === "completed") {
-        cached.status = state === "completed" ? "success" : "error";
-        await resultCache.set(hashId, cached, config.cacheTTLSeconds);
+        // The job may have finished after the first read
+        cached = (await resultCache.get(hashId)) ?? cached;
+
+        if (cached.status === "running") {
+          cached.status = "error";
+          cached.error = {
+            code: "INTERNAL_ERROR",
+            message: "The job stopped before it could finish",
+          };
+          await resultCache.set(hashId, cached, config.cacheTTLSeconds);
+        }
       }
     }
 
     if (!isStream) {
-      handleResponse(res, 200, "Fetched", {
-        jobId: hashId,
-        status: cached.status,
-        result: cached.result || "",
-        ...(cached.error?.trim() ? { error: cached.error } : {}),
-      });
+      sendSuccess<JobResponse>(res, { jobId: hashId, ...cached });
       return;
     }
 
@@ -60,8 +63,8 @@ export const statusController = async (
       type: "status",
       status: cached.status,
       jobId: hashId,
-      output: null,
-      error: cached.error || null,
+      error: cached.error,
+      exitCode: cached.exitCode,
     });
 
     // Replay buffered logs for late subscribers

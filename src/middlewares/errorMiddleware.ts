@@ -1,37 +1,52 @@
-import { type Request, type Response, type NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 import { logger } from "../logger";
+import { ApiErrorCode, sendError } from "../types/api";
+import { AppError, QueueFullError } from "../utils/errors";
 
-interface CustomError extends Error {
-  status?: number;
-  errors?: any;
+// Errors thrown by express.json() have a type instead of a code
+const bodyErrors: Record<string, [number, ApiErrorCode, string]> = {
+  "entity.parse.failed": [400, "INVALID_JSON", "Request body is not valid JSON"],
+  "entity.too.large": [413, "REQUEST_TOO_LARGE", "Request body is too large"],
+};
+
+function toAppError(err: Error & { type?: string }): AppError {
+  if (err instanceof AppError) return err;
+
+  const bodyError = bodyErrors[err.type ?? ""];
+  if (bodyError) return new AppError(...bodyError);
+
+  return new AppError(500, "INTERNAL_ERROR", "Something went wrong");
 }
 
 export const errorMiddleware = (
-  err: CustomError,
+  err: Error,
   req: Request,
   res: Response,
-  _next: NextFunction
+  next: NextFunction,
 ) => {
-  const statusCode = err.status || 500;
-  const message = err.message || "Something went wrong";
+  const { status, code, message, details } = toAppError(err);
   const logPayload = {
     method: req.method,
     path: req.originalUrl,
-    statusCode,
-    errorName: err.name,
-    errors: err.errors || null,
+    status,
+    code,
+    details: details ?? null,
   };
 
-  if (statusCode >= 500) {
+  if (status >= 500 && code !== "QUEUE_FULL") {
     logger.error("Request failed", logPayload, err);
   } else {
     logger.warn("Request failed", logPayload);
   }
 
-  res.status(statusCode).json({
-    success: false,
-    status: statusCode,
-    message,
-    errors: err.errors || null,
-  });
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  if (err instanceof QueueFullError) {
+    res.setHeader("Retry-After", err.retryAfterSeconds);
+  }
+
+  sendError(res, { code, message, ...(details ? { details } : {}) }, status);
 };

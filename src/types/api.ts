@@ -1,13 +1,22 @@
 import { Response } from "express";
-import { JobStatus } from "./types";
+import { JobError, JobStatus } from "./types";
 
-export interface ExecutionResult {
+export type ApiErrorCode =
+  | "INVALID_REQUEST"
+  | "INVALID_JSON"
+  | "REQUEST_TOO_LARGE"
+  | "UNAUTHORIZED"
+  | "ROUTE_NOT_FOUND"
+  | "JOB_NOT_FOUND"
+  | "QUEUE_FULL"
+  | "INTERNAL_ERROR";
+
+export interface JobResponse {
   jobId: string;
   status: JobStatus;
-  output: string | null;
-  error: string | null;
-  language?: string;
-  cached?: boolean;
+  result: string;
+  error: JobError | null;
+  exitCode: number | null;
 }
 
 export type StreamPacket =
@@ -15,8 +24,8 @@ export type StreamPacket =
   | {
       type: "status";
       status: JobStatus;
-      output: string | null;
-      error: string | null;
+      error: JobError | null;
+      exitCode: number | null;
       jobId: string;
     };
 
@@ -27,7 +36,11 @@ export interface ApiSuccess<T> {
 
 export interface ApiError {
   success: false;
-  error: string;
+  error: {
+    code: ApiErrorCode;
+    message: string;
+    details?: unknown;
+  };
 }
 
 export function sendSuccess<T>(
@@ -35,24 +48,13 @@ export function sendSuccess<T>(
   data: T,
   status = 200,
 ): Response<ApiSuccess<T>> {
-  return res.status(status).json({
-    success: true,
-    data,
-  });
+  return res.status(status).json({ success: true, data });
 }
 
 export function sendError(
   res: Response,
-  error: unknown,
-  status = 400,
+  error: ApiError["error"],
+  status: number,
 ): Response<ApiError> {
-  const message =
-    error instanceof Error
-      ? error.message
-      : String(error ?? "Internal server error");
-
-  return res.status(status).json({
-    success: false,
-    error: message,
-  });
+  return res.status(status).json({ success: false, error });
 }

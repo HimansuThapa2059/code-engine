@@ -10,7 +10,7 @@ export async function runJob(payload: { language: string; code: string }) {
     const res = await api.post("/run", payload);
     return res.data.data;
   } catch (e: any) {
-    if (e.response?.status === 409) {
+    if (e.response?.status === 503) {
       return { status: "queue_full" };
     }
     throw e;

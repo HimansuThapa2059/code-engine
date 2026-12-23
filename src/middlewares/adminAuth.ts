@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { NextFunction, Request, Response } from "express";
-import { sendError } from "../types/api";
+import { UnauthorizedError } from "../utils/errors";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
@@ -18,6 +18,6 @@ export const adminAuth = (username: string, password: string) => {
     }
 
     res.setHeader("WWW-Authenticate", 'Basic realm="Code Engine"');
-    sendError(res, "Unauthorized", 401);
+    next(new UnauthorizedError());
   };
 };

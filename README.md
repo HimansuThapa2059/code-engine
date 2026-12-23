@@ -80,6 +80,7 @@ Typical behavior:
 - returns cached result immediately if the same request was already completed
 - returns queued/running status if the same request is already in progress
 - otherwise enqueues a new execution job and returns a `jobId`
+- `cached` is `true` when the result comes from an earlier run, and `false` for a new run
 
 ### `GET /status/:jobId`
 
@@ -94,10 +95,13 @@ Example response:
     "jobId": "a1b2c3d4...",
     "status": "success",
     "result": "Hello\n",
-    "cached": true
+    "error": null,
+    "exitCode": 0
   }
 }
 ```
+
+When the submitted code fails, `error.code` is `RUNTIME_ERROR`, `TIMEOUT`, `OUT_OF_MEMORY` or `INTERNAL_ERROR`.
 
 ### `GET /status/:jobId?stream=true`
 
@@ -107,8 +111,31 @@ Example packets:
 
 ```json
 {"type":"stdout","text":"Hello\n","jobId":"a1b2c3d4..."}
-{"type":"status","status":"success","output":null,"error":null,"jobId":"a1b2c3d4..."}
+{"type":"status","status":"success","error":null,"exitCode":0,"jobId":"a1b2c3d4..."}
 ```
+
+### Errors
+
+Failed requests always use the same format:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "QUEUE_FULL",
+    "message": "The queue is full. Try again in 5 seconds."
+  }
+}
+```
+
+| Status | Code |
+| ------ | ---- |
+| 400 | `INVALID_REQUEST`, `INVALID_JSON` |
+| 401 | `UNAUTHORIZED` |
+| 404 | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND` |
+| 413 | `REQUEST_TOO_LARGE` |
+| 500 | `INTERNAL_ERROR` |
+| 503 | `QUEUE_FULL`, with a `Retry-After` header |
 
 ## Setup
 

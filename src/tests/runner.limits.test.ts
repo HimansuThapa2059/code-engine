@@ -19,7 +19,7 @@ describe("Runner limits", () => {
     const result = await waitForJob(job.jobId, 25000);
 
     expect(result.status).toBe("error");
-    expect(result.error).toBe("Memory limit exceeded");
+    expect(result.error.code).toBe("OUT_OF_MEMORY");
   }, 30000);
 
   it("blocks network access from user code", async () => {

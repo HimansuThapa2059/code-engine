@@ -29,18 +29,14 @@ export const resultCache = {
 
     return {
       status: data.status,
-      result: logs ?? data.result ?? "",
-      error: data.error ?? "",
+      result: logs ?? data.result,
+      error: data.error,
+      exitCode: data.exitCode,
     };
   },
 
   async set(hash: string, value: CachedResult, ttl: number): Promise<void> {
-    const payload = {
-      ...value,
-      result: value.result ?? "",
-      error: value.error ?? "",
-    };
-    await redis.set(`hash:${hash}`, JSON.stringify(payload), "EX", ttl);
+    await redis.set(`hash:${hash}`, JSON.stringify(value), "EX", ttl);
   },
 
   async del(hash: string): Promise<void> {

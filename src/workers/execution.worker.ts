@@ -213,6 +213,7 @@ export const executionWorker = new Worker(
       port: config.redisPort,
       db: config.redisDB,
       maxRetriesPerRequest: null,
+      ...(config.redisPassword && { password: config.redisPassword }),
     },
     concurrency: config.workerConcurrency,
     lockDuration: config.codeExecTimeoutMs + 5000,

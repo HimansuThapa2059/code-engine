@@ -63,7 +63,6 @@ export async function runService({
     // 3. Global Capacity Check
     const currentQueueSize = await redis.incr(QUEUE_SIZE_KEY);
     if (currentQueueSize > config.maxQueueSize) {
-      await redis.decr(QUEUE_SIZE_KEY);
       throw new ConflictError("Server capacity reached.");
     }
 

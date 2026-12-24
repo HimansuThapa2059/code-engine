@@ -37,6 +37,8 @@ spec:
           value: "${FILE_NAME}"
         - name: RUN_TIMEOUT_SECONDS
           value: "${RUN_TIMEOUT}"
+        - name: COMPILE_TIMEOUT_SECONDS
+          value: "${COMPILE_TIMEOUT}"
 ${DYNAMIC_ENV}
 
       volumeMounts:

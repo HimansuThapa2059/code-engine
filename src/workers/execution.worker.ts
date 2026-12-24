@@ -92,7 +92,7 @@ export const executionWorker = new Worker(
         { follow: true, pretty: false, timestamps: false },
       );
 
-      const completion = await waitForPodCompletion(podName);
+      const completion = await waitForPodCompletion(podName, language);
 
       // Brief delay to ensure log stream flushes final buffers
       await new Promise((resolve) => setTimeout(resolve, 500));

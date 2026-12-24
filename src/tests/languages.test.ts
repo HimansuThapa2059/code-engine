@@ -12,6 +12,15 @@ const programs = [
     ].join("\n"),
     broken: "const = 1;",
   },
+  {
+    language: "go",
+    code: [
+      "package main",
+      'import "fmt"',
+      'func main() { fmt.Println("hello", 1) }',
+    ].join("\n"),
+    broken: "package main\nfunc main() { x := 1 }",
+  },
 ];
 
 beforeEach(async () => {

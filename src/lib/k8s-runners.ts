@@ -3,7 +3,7 @@ import fs from "fs";
 import yaml from "js-yaml";
 import path from "path";
 import { config } from "../config";
-import { getLanguage } from "./language";
+import { getLanguage, getPodTimeoutSeconds } from "./language";
 import { coreV1 } from "./k8s";
 
 export const createRunnerPod = async ({
@@ -18,8 +18,7 @@ export const createRunnerPod = async ({
   const langConfig = getLanguage(language);
 
   const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
-  const podTimeoutSeconds =
-    execTimeoutSeconds + config.podDeadlineBufferSeconds;
+  const podTimeoutSeconds = getPodTimeoutSeconds(language);
   const templatePath = path.resolve(
     __dirname,
     "../../k8s/templates",
@@ -45,6 +44,10 @@ export const createRunnerPod = async ({
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)
     .replace(/\${MEM_LIMIT}/g, langConfig.memoryLimit)
     .replace(/\${FILE_NAME}/g, langConfig.fileName)
+    .replace(
+      /\${COMPILE_TIMEOUT}/g,
+      String(langConfig.compileTimeoutSeconds ?? 0),
+    )
     .replace("${DYNAMIC_ENV}", dynamicEnvYaml);
 
   const pod = yaml.load(fileContent) as V1Pod;

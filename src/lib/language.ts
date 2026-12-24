@@ -1,8 +1,11 @@
+import { config } from "../config";
+
 export interface LanguageConfig {
   image: string;
   fileName: string;
   cpuLimit: string;
   memoryLimit: string;
+  compileTimeoutSeconds?: number;
   env?: Record<string, string>;
 }
 
@@ -26,6 +29,13 @@ export const languages: Record<string, LanguageConfig> = {
     cpuLimit: "500m",
     memoryLimit: "256Mi",
   },
+  go: {
+    image: "code-engine/runner-go:latest",
+    fileName: "code.go",
+    cpuLimit: "1",
+    memoryLimit: "512Mi",
+    compileTimeoutSeconds: 10,
+  },
 };
 
 export const getLanguage = (language: string): LanguageConfig => {
@@ -33,3 +43,8 @@ export const getLanguage = (language: string): LanguageConfig => {
   if (!langConfig) throw new Error(`Unsupported language: ${language}`);
   return langConfig;
 };
+
+export const getPodTimeoutSeconds = (language: string): number =>
+  Math.ceil(config.codeExecTimeoutMs / 1000) +
+  (getLanguage(language).compileTimeoutSeconds ?? 0) +
+  config.podDeadlineBufferSeconds;

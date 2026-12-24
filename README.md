@@ -2,7 +2,7 @@
 
 # Code Engine
 
-A distributed code execution backend that runs untrusted JavaScript and Python in isolated Kubernetes runner pods.
+A distributed code execution backend that runs untrusted code in isolated Kubernetes runner pods.
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4f46e5.svg?style=flat-square" alt="License MIT"/></a>
@@ -14,7 +14,7 @@ A distributed code execution backend that runs untrusted JavaScript and Python i
 
 Code Engine is a systems-focused backend project for learning how real execution platforms are built: request validation, hash-based deduplication, async job orchestration, isolated runtime pods, live log streaming, replayable buffered logs, and cached result retrieval.
 
-The current implementation supports `javascript` and `python` through dedicated custom runner images. The API and worker can run locally for a fast development loop, while actual code execution happens inside Kubernetes runner pods.
+The current implementation supports JavaScript, TypeScript, Python, Go, C++ and Java through dedicated custom runner images. The API and worker can run locally for a fast development loop, while actual code execution happens inside Kubernetes runner pods.
 
 ## System Overview
 
@@ -27,6 +27,7 @@ The current implementation supports `javascript` and `python` through dedicated 
 - **Asynchronous orchestration**: the API enqueues work through BullMQ so request handling stays decoupled from execution.
 - **Live log streaming**: clients can open `GET /status/:jobId?stream=true` and receive NDJSON packets while the job is running.
 - **Replayable logs**: buffered logs are stored in Redis so reconnecting clients can replay previous output before continuing live.
+- **No network access**: a network policy blocks all traffic from runner pods, so submitted code cannot reach the cluster or the internet.
 - **Separate timeout handling**: infinite loops and slow programs are classified as `timeout`, distinct from normal runtime `error`.
 
 ## Execution Flow
@@ -38,9 +39,13 @@ The current implementation supports `javascript` and `python` through dedicated 
 Current custom runners:
 
 - `javascript`
+- `typescript` (types are removed, not checked)
 - `python`
+- `go`
+- `cpp` (C++20)
+- `java` (the class must be named `Main`)
 
-Additional languages will be added later through dedicated custom runner images instead of the older generic execution path.
+Go, C++ and Java get up to 10 seconds to compile before the normal run time limit starts.
 
 ## Local Development
 
@@ -152,6 +157,8 @@ cd code-engine
 cp .env.example .env
 ```
 
+Set `ADMIN_PASSWORD` to open the queue dashboard at `/admin/queues`. It stays off when the password is empty.
+
 ### 3. Enter the dev environment
 
 ```sh
@@ -188,7 +195,7 @@ task app-port-forward
 ├── deploy/           # Helm chart and Kubernetes deployment templates
 ├── docs/             # Architecture and execution flow diagrams
 ├── k8s/              # Runner pod template
-├── runners/          # Custom JavaScript and Python runner images
+├── runners/          # Custom runner image for each language
 ├── src/
 │   ├── cache/        # Redis result storage, buffered logs, and pub/sub
 │   ├── controllers/  # HTTP request handlers
@@ -208,7 +215,6 @@ task app-port-forward
 
 ## Roadmap
 
-- Add more languages through dedicated custom runner images.
 - Improve stream semantics and replay behavior further.
 - Add stronger sandboxing and runtime hardening.
 - Improve deployment and image refresh workflows for local Kubernetes development.

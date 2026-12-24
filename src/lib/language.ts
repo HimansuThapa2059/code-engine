@@ -43,6 +43,13 @@ export const languages: Record<string, LanguageConfig> = {
     memoryLimit: "512Mi",
     compileTimeoutSeconds: 10,
   },
+  java: {
+    image: "code-engine/runner-java:latest",
+    fileName: "Main.java",
+    cpuLimit: "1",
+    memoryLimit: "512Mi",
+    compileTimeoutSeconds: 10,
+  },
 };
 
 export const getLanguage = (language: string): LanguageConfig => {

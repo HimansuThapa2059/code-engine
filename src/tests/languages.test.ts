@@ -29,6 +29,17 @@ const programs = [
     ].join("\n"),
     broken: "int main() { return x; }",
   },
+  {
+    language: "java",
+    code: [
+      "public class Main {",
+      "  public static void main(String[] args) {",
+      '    System.out.println("hello " + 1);',
+      "  }",
+      "}",
+    ].join("\n"),
+    broken: "public class Main { int x = \"text\"; }",
+  },
 ];
 
 beforeEach(async () => {

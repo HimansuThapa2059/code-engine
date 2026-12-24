@@ -1,0 +1,43 @@
+import { runJob } from "./apiClient";
+import { closeRedis, flushRedis } from "./redisClient";
+import { waitForJob } from "./waitForJob";
+
+const programs = [
+  {
+    language: "typescript",
+    code: [
+      "enum Level { One = 1 }",
+      "const name: string = 'hello';",
+      "console.log(name, Level.One);",
+    ].join("\n"),
+    broken: "const = 1;",
+  },
+];
+
+beforeEach(async () => {
+  await flushRedis();
+});
+
+afterAll(async () => {
+  await closeRedis();
+});
+
+describe.each(programs)("$language runner", ({ language, code, broken }) => {
+  it("runs the code", async () => {
+    const job = await runJob({ language, code });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.status).toBe("success");
+    expect(result.result).toBe("hello 1\n");
+    expect(result.exitCode).toBe(0);
+  }, 30000);
+
+  it("reports broken code as an error", async () => {
+    const job = await runJob({ language, code: broken });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.status).toBe("error");
+    expect(result.error.code).toBe("RUNTIME_ERROR");
+    expect(result.result).not.toBe("");
+  }, 30000);
+});

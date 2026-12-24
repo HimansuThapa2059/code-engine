@@ -1,27 +1,35 @@
 export interface LanguageConfig {
   image: string;
-  extension: string;
-  runCmd: (filePath: string) => string;
+  fileName: string;
   cpuLimit: string;
   memoryLimit: string;
   env?: Record<string, string>;
-  preRun?: string;
 }
 
 export const languages: Record<string, LanguageConfig> = {
   javascript: {
     image: "code-engine/runner-javascript:latest",
-    extension: "js",
-    runCmd: (path) => `node ${path}`,
+    fileName: "code.js",
     cpuLimit: "500m",
     memoryLimit: "256Mi",
   },
   python: {
     image: "code-engine/runner-python:latest",
-    extension: "py",
-    runCmd: (path) => `python3 ${path}`,
+    fileName: "code.py",
     cpuLimit: "400m",
     memoryLimit: "128Mi",
     env: { PYTHONUNBUFFERED: "1" },
   },
+  typescript: {
+    image: "code-engine/runner-typescript:latest",
+    fileName: "code.ts",
+    cpuLimit: "500m",
+    memoryLimit: "256Mi",
+  },
+};
+
+export const getLanguage = (language: string): LanguageConfig => {
+  const langConfig = languages[language.toLowerCase()];
+  if (!langConfig) throw new Error(`Unsupported language: ${language}`);
+  return langConfig;
 };

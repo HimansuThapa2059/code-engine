@@ -36,6 +36,13 @@ export const languages: Record<string, LanguageConfig> = {
     memoryLimit: "512Mi",
     compileTimeoutSeconds: 10,
   },
+  cpp: {
+    image: "code-engine/runner-cpp:latest",
+    fileName: "code.cpp",
+    cpuLimit: "1",
+    memoryLimit: "512Mi",
+    compileTimeoutSeconds: 10,
+  },
 };
 
 export const getLanguage = (language: string): LanguageConfig => {

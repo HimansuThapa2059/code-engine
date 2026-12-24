@@ -21,6 +21,14 @@ const programs = [
     ].join("\n"),
     broken: "package main\nfunc main() { x := 1 }",
   },
+  {
+    language: "cpp",
+    code: [
+      "#include <iostream>",
+      'int main() { std::cout << "hello " << 1 << std::endl; }',
+    ].join("\n"),
+    broken: "int main() { return x; }",
+  },
 ];
 
 beforeEach(async () => {

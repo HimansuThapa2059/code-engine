@@ -12,6 +12,7 @@ tasks:
       - docker build -f runners/python/Dockerfile -t code-engine/runner-python:latest .
       - docker build -f runners/typescript/Dockerfile -t code-engine/runner-typescript:latest .
       - docker build -f runners/go/Dockerfile -t code-engine/runner-go:latest .
+      - docker build -f runners/cpp/Dockerfile -t code-engine/runner-cpp:latest .
 
   runner:load:
     desc: Load local runner images into the Kind cluster
@@ -20,6 +21,7 @@ tasks:
       - kind load docker-image code-engine/runner-python:latest --name {{.CLUSTER_NAME}}
       - kind load docker-image code-engine/runner-typescript:latest --name {{.CLUSTER_NAME}}
       - kind load docker-image code-engine/runner-go:latest --name {{.CLUSTER_NAME}}
+      - kind load docker-image code-engine/runner-cpp:latest --name {{.CLUSTER_NAME}}
 
   runner:refresh:
     desc: Rebuild and reload local runner images into Kind

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check that the production build starts
+        run: |
+          npm start &
+          curl --fail --retry 10 --retry-delay 1 --retry-connrefused http://localhost:3000/health/live
+
+  runners:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript
+            file: code.js
+            code: console.log("hello")
+          - language: python
+            file: code.py
+            code: print("hello")
+          - language: typescript
+            file: code.ts
+            code: 'const text: string = "hello"; console.log(text)'
+          - language: go
+            file: code.go
+            code: 'package main; import "fmt"; func main() { fmt.Println("hello") }'
+          - language: cpp
+            file: code.cpp
+            code: '#include <cstdio>\nint main() { puts("hello"); }'
+          - language: java
+            file: Main.java
+            code: 'public class Main { public static void main(String[] a) { System.out.println("hello"); } }'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f runners/${{ matrix.language }}/Dockerfile -t runner .
+      - name: Run a small program
+        env:
+          CODE: ${{ matrix.code }}
+        run: |
+          output=$(docker run --rm --network none --read-only --tmpfs /tmp:exec,mode=1777 --user 1000:3000 \
+            -e CODE_FILE_NAME=${{ matrix.file }} -e COMPILE_TIMEOUT_SECONDS=30 -e RUN_TIMEOUT_SECONDS=10 \
+            -e USER_CODE_B64="$(printf '%b' "$CODE" | base64 -w0)" runner)
+          echo "$output"
+          test "$output" = "hello"

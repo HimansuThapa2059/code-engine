@@ -92,7 +92,7 @@ export const executionWorker = new Worker(
         { follow: true, pretty: false, timestamps: false },
       );
 
-      const completion = await waitForPodCompletion(podName);
+      const completion = await waitForPodCompletion(podName, language);
 
       // Brief delay to ensure log stream flushes final buffers
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -103,7 +103,8 @@ export const executionWorker = new Worker(
         completion.reason === "DeadlineExceeded" ||
         completion.exitCode === 124 ||
         completion.exitCode === 143;
-      const isOutOfMemory = completion.reason === "OOMKilled";
+      const isOutOfMemory =
+        completion.reason === "OOMKilled" || completion.exitCode === 137;
       const isSuccess = completion.phase === "Succeeded";
       const finalStatus: JobStatus = isTimeout
         ? "timeout"

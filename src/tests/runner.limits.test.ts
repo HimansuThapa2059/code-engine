@@ -22,6 +22,25 @@ describe("Runner limits", () => {
     expect(result.error.code).toBe("OUT_OF_MEMORY");
   }, 30000);
 
+  it("reports out of memory for java", async () => {
+    const job = await runJob({
+      language: "java",
+      code: [
+        "import java.util.*;",
+        "public class Main {",
+        "  public static void main(String[] args) {",
+        "    List<byte[]> list = new ArrayList<>();",
+        "    while (true) list.add(new byte[10_000_000]);",
+        "  }",
+        "}",
+      ].join("\n"),
+    });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.status).toBe("error");
+    expect(result.error.code).toBe("OUT_OF_MEMORY");
+  }, 30000);
+
   it("blocks network access from user code", async () => {
     const job = await runJob({
       language: "javascript",

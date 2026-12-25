@@ -1,5 +1,5 @@
-import { config } from "../config";
 import { coreV1, watch } from "../lib/k8s";
+import { getPodTimeoutSeconds } from "../lib/language";
 
 export type PodCompletion = {
   phase: string;
@@ -9,10 +9,10 @@ export type PodCompletion = {
 
 export const waitForPodCompletion = async (
   name: string,
+  language: string,
 ): Promise<PodCompletion> => {
   const start = Date.now();
-  const podWaitTimeoutMs =
-    config.codeExecTimeoutMs + config.podDeadlineBufferSeconds * 1000;
+  const podWaitTimeoutMs = getPodTimeoutSeconds(language) * 1000;
 
   while (Date.now() - start < podWaitTimeoutMs) {
     const res = await coreV1.readNamespacedPodStatus({

@@ -3,7 +3,7 @@ import fs from "fs";
 import yaml from "js-yaml";
 import path from "path";
 import { config } from "../config";
-import { languages } from "./language";
+import { getLanguage, getPodTimeoutSeconds } from "./language";
 import { coreV1 } from "./k8s";
 
 export const createRunnerPod = async ({
@@ -15,12 +15,10 @@ export const createRunnerPod = async ({
   hash: string;
 }) => {
   const langKey = language.toLowerCase();
-  const langConfig = languages[langKey];
-  if (!langConfig) throw new Error(`Unsupported language: ${language}`);
+  const langConfig = getLanguage(language);
 
   const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
-  const podTimeoutSeconds =
-    execTimeoutSeconds + config.podDeadlineBufferSeconds;
+  const podTimeoutSeconds = getPodTimeoutSeconds(language);
   const templatePath = path.resolve(
     __dirname,
     "../../k8s/templates",
@@ -37,9 +35,6 @@ export const createRunnerPod = async ({
           .join("\n")
       : "";
 
-  const filePath = `/tmp/code.${langConfig.extension}`;
-  const fullRunCommand = langConfig.runCmd(filePath);
-
   fileContent = fileContent
     .replace(/\${LANGUAGE}/g, langKey)
     .replace(/\${IMAGE}/g, langConfig.image)
@@ -48,8 +43,11 @@ export const createRunnerPod = async ({
     .replace(/\${POD_TIMEOUT}/g, String(podTimeoutSeconds))
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)
     .replace(/\${MEM_LIMIT}/g, langConfig.memoryLimit)
-    .replace(/\${COMMAND}/g, fullRunCommand)
-    .replace(/\${EXT}/g, langConfig.extension)
+    .replace(/\${FILE_NAME}/g, langConfig.fileName)
+    .replace(
+      /\${COMPILE_TIMEOUT}/g,
+      String(langConfig.compileTimeoutSeconds ?? 0),
+    )
     .replace("${DYNAMIC_ENV}", dynamicEnvYaml);
 
   const pod = yaml.load(fileContent) as V1Pod;

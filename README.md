@@ -67,6 +67,14 @@ npm test
 
 This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
 
+To use the web editor, start the frontend while the API is running and open `http://localhost:5173`:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
 ## API
 
 ### `POST /run`
@@ -194,6 +202,7 @@ task app-port-forward
 ```text
 ├── deploy/           # Helm chart and Kubernetes deployment templates
 ├── docs/             # Architecture and execution flow diagrams
+├── frontend/         # Web editor built with React and Vite
 ├── k8s/              # Runner pod template
 ├── runners/          # Custom runner image for each language
 ├── src/

@@ -39,7 +39,10 @@ const theme = EditorView.theme({
 const highlighting = syntaxHighlighting(
   HighlightStyle.define([
     { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
-    { tag: [tags.keyword, tags.bool, tags.null], color: "var(--accent)" },
+    {
+      tag: [tags.keyword, tags.bool, tags.null, tags.processingInstruction],
+      color: "var(--accent)",
+    },
     { tag: [tags.string, tags.special(tags.string)], color: "var(--code-string)" },
     { tag: tags.number, color: "var(--code-number)" },
     {
@@ -47,6 +50,7 @@ const highlighting = syntaxHighlighting(
         tags.function(tags.variableName),
         tags.function(tags.propertyName),
         tags.className,
+        tags.typeName,
       ],
       color: "var(--code-function)",
     },

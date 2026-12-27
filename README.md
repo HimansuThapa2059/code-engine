@@ -2,139 +2,183 @@
 
 # Code Engine
 
-A distributed code execution backend that runs untrusted code in isolated Kubernetes runner pods.
+**Run untrusted code in isolated Kubernetes pods, with live output.**
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4f46e5.svg?style=flat-square" alt="License MIT"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/Infrastructure-Kubernetes-4f46e5.svg?style=flat-square&logo=kubernetes&logoColor=white" alt="Kubernetes"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/Queue-Redis-4f46e5.svg?style=flat-square&logo=redis&logoColor=white" alt="Redis"/></a>
-</p>
+[![CI](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2a5fc9.svg)](LICENSE)
 
 </div>
 
-Code Engine is a systems-focused backend project for learning how real execution platforms are built: request validation, hash-based deduplication, async job orchestration, isolated runtime pods, live log streaming, replayable buffered logs, and cached result retrieval.
+Send code in one of six languages. Code Engine puts it in a queue, runs it in its own locked-down pod, streams the output while it runs, and saves the result.
 
-The current implementation supports JavaScript, TypeScript, Python, Go, C++ and Java through dedicated custom runner images. The API and worker can run locally for a fast development loop, while actual code execution happens inside Kubernetes runner pods.
+I built it to learn how code execution platforms work behind the scenes: job queues, isolation, live streaming and failure handling.
 
-## System Overview
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/web-editor-dark.png">
+  <img src="docs/web-editor-light.png" alt="Web editor running a Java program">
+</picture>
 
-![Code Engine system overview](docs/system-overview.png)
+## Features
 
-## Key Capabilities
+- **Isolated runs**: every run gets a new pod with no network, no root access and strict limits
+- **Live output**: output is streamed line by line, and can be replayed if you connect late
+- **No repeated work**: the same code is not run twice while its result is saved
+- **Clear results**: success, error, timeout and out of memory are reported separately
+- **Overload protection**: when the queue is full, the API says so and tells the client when to retry
+- **Web editor**: a small React app to write and run code in the browser
 
-- **Isolated execution**: every run gets its own Kubernetes runner pod with restricted security settings and resource limits.
-- **Hash-based deduplication**: identical `language + code` requests map to the same SHA-256 hash, which prevents unnecessary duplicate execution.
-- **Asynchronous orchestration**: the API enqueues work through BullMQ so request handling stays decoupled from execution.
-- **Live log streaming**: clients can open `GET /status/:jobId?stream=true` and receive NDJSON packets while the job is running.
-- **Replayable logs**: buffered logs are stored in Redis so reconnecting clients can replay previous output before continuing live.
-- **Runner hardening**: runner pods use the default seccomp profile, a process limit, and no Kubernetes credentials. Only the worker can manage pods.
-- **No network access**: a network policy blocks all traffic from runner pods, so submitted code cannot reach the cluster or the internet. User code only starts after this block is active.
-- **Separate timeout handling**: infinite loops and slow programs are classified as `timeout`, distinct from normal runtime `error`.
+## How it works
 
-## Execution Flow
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/system-overview-dark.svg">
+  <img src="docs/system-overview-light.svg" alt="Code Engine system overview">
+</picture>
 
-![Code Engine execution flow](docs/execution-flow.png)
+The API and the worker never talk to each other directly. Everything goes through Redis, so each one can be restarted or scaled on its own.
 
-## Supported Languages
+<details>
+<summary><b>See every step of a request</b></summary>
 
-Current custom runners:
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant API
+    participant Redis as Redis + BullMQ
+    participant Worker
+    participant Pod as Runner pod
 
-- `javascript`
-- `typescript` (types are removed, not checked)
-- `python`
-- `go`
-- `cpp` (C++20)
-- `java` (the class must be named `Main`)
+    Client->>API: POST /run (language, code)
+    API->>API: Validate and create SHA-256 hash
+    API->>Redis: Look for this hash
 
-Go, C++ and Java get up to 10 seconds to compile before the normal run time limit starts.
+    alt Already finished
+        Redis-->>API: Saved result
+        API-->>Client: 200 with the result (cached: true)
+    else Already queued or running
+        Redis-->>API: Current status
+        API-->>Client: 202 with the same jobId
+    else Queue is full
+        API-->>Client: 503 QUEUE_FULL with Retry-After
+    else New code
+        API->>Redis: Save as queued and add the job
+        API-->>Client: 202 with jobId
+        Client->>API: GET /status/:jobId?stream=true
+        API->>Redis: Replay saved output, then subscribe
+        Redis->>Worker: Next job
+        Worker->>Pod: Create an isolated pod
 
-## Local Development
+        loop While the code runs
+            Pod-->>Worker: Output
+            Worker->>Redis: Save and publish output
+            Redis-->>API: Live output
+            API-->>Client: NDJSON packet
+        end
 
-The fastest workflow right now is a hybrid setup:
-
-1. Run Redis from the Kubernetes cluster and port-forward it locally.
-2. Run the API locally in watch mode.
-3. Run the worker locally in watch mode.
-4. Let the worker create runner pods in Kubernetes for actual code execution.
-
-Typical local loop:
-
-```sh
-kubectl scale deployment/code-engine-worker --replicas=0 -n code-engine
-kubectl port-forward svc/redis 6379:6379 -n code-engine
-npm run dev
-npm run dev:worker
-npm test
+        Pod-->>Worker: Exit code
+        Worker->>Redis: Save the result and publish the final status
+        Note over Worker,Redis: success, error or timeout
+        Redis-->>API: Final status
+        API-->>Client: Final packet, stream closes
+        Worker->>Pod: Delete the pod
+    end
 ```
 
-Redis needs a password. Run `task redis-password` and save the value as `REDIS_PASSWORD` in `.env`.
+</details>
 
-The first command stops the worker inside the cluster, so jobs go to your local worker. This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
+## Quick start
 
-To use the web editor, start the frontend while the API is running and open `http://localhost:5173`:
+You need [Docker](https://docs.docker.com/get-docker/) and [Devbox](https://www.jetify.com/devbox). Devbox installs the other tools, such as Node.js, kind, kubectl, Helm and Task.
 
 ```sh
+git clone https://github.com/HimansuThapa2059/code-engine
+cd code-engine
+devbox shell
+
+task cluster:create     # create the cluster and deploy the app
+task runner:refresh     # build the image for each language (slow the first time)
+task app-port-forward   # open the API on http://localhost:3000
+```
+
+In a second terminal, start the web editor and open http://localhost:5173:
+
+```sh
+cd code-engine
+devbox shell
 cd frontend
 npm install
 npm run dev
 ```
 
+To remove everything, run `task cluster:destroy`.
+
+## Languages
+
+| Language   | `language`   | Version    | CPU | Memory |
+| ---------- | ------------ | ---------- | --- | ------ |
+| JavaScript | `javascript` | Node.js 24 | 0.5 | 256 MB |
+| TypeScript | `typescript` | Node.js 24 | 0.5 | 256 MB |
+| Python     | `python`     | 3.11       | 0.4 | 128 MB |
+| Go         | `go`         | 1.27       | 1   | 512 MB |
+| C++        | `cpp`        | C++20      | 1   | 512 MB |
+| Java       | `java`       | 25         | 1   | 512 MB |
+
+- Programs can run for 10 seconds. Go, C++ and Java get up to 10 more seconds to compile.
+- TypeScript types are removed, not checked.
+- The main Java class must be named `Main`.
+
 ## API
 
-### `POST /run`
+### Run code
 
-Request body:
-
-```json
-{
-  "language": "javascript",
-  "code": "console.log('Hello');"
-}
+```sh
+curl -X POST http://localhost:3000/run \
+  -H "Content-Type: application/json" \
+  -d '{"language": "python", "code": "print(\"Hello\")"}'
 ```
-
-Typical behavior:
-
-- returns cached result immediately if the same request was already completed
-- runs the code again if the last run failed because of an `INTERNAL_ERROR`
-- returns queued/running status if the same request is already in progress
-- otherwise enqueues a new execution job and returns a `jobId`
-- `cached` is `true` when the result comes from an earlier run, and `false` for a new run
-
-### `GET /status/:jobId`
-
-Returns the current or final state of a job.
-
-Example response:
 
 ```json
 {
   "success": true,
   "data": {
     "jobId": "a1b2c3d4...",
-    "status": "success",
-    "result": "Hello\n",
+    "status": "queued",
+    "result": "",
     "error": null,
-    "exitCode": 0
+    "exitCode": null,
+    "cached": false
   }
 }
 ```
 
-When the submitted code fails, `error.code` is `RUNTIME_ERROR`, `TIMEOUT`, `OUT_OF_MEMORY` or `INTERNAL_ERROR`.
+`cached` is `true` when the result comes from an earlier run.
 
-### `GET /status/:jobId?stream=true`
+### Get the result
 
-Streams NDJSON packets for live output and final status transitions.
+```sh
+curl http://localhost:3000/status/<jobId>
+```
 
-Example packets:
+`status` is `queued`, `running`, `success`, `error` or `timeout`. If the code fails, `error.code` is `RUNTIME_ERROR`, `TIMEOUT`, `OUT_OF_MEMORY` or `INTERNAL_ERROR`.
+
+### Stream the output
+
+```sh
+curl -N "http://localhost:3000/status/<jobId>?stream=true"
+```
+
+Each line is one JSON object:
 
 ```json
 {"type":"stdout","text":"Hello\n","jobId":"a1b2c3d4..."}
-{"type":"status","status":"success","error":null,"exitCode":0,"jobId":"a1b2c3d4..."}
+{"type":"status","status":"success","jobId":"a1b2c3d4...","error":null,"exitCode":0}
 ```
+
+If the run has already finished, the status comes first, followed by the saved output.
 
 ### Errors
 
-Failed requests always use the same format:
+Failed requests always have the same format:
 
 ```json
 {
@@ -146,118 +190,84 @@ Failed requests always use the same format:
 }
 ```
 
-| Status | Code |
-| ------ | ---- |
-| 400 | `INVALID_REQUEST`, `INVALID_JSON` |
-| 401 | `UNAUTHORIZED` |
-| 404 | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND` |
-| 413 | `REQUEST_TOO_LARGE` |
-| 415 | `INVALID_REQUEST`, for an unsupported encoding |
-| 500 | `INTERNAL_ERROR` |
-| 503 | `QUEUE_FULL`, with a `Retry-After` header |
+| Status | Code                                           |
+| ------ | ---------------------------------------------- |
+| 400    | `INVALID_REQUEST`, `INVALID_JSON`              |
+| 401    | `UNAUTHORIZED`                                 |
+| 404    | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND`             |
+| 413    | `REQUEST_TOO_LARGE`                            |
+| 415    | `INVALID_REQUEST`, for an unsupported encoding |
+| 500    | `INTERNAL_ERROR`                               |
+| 503    | `QUEUE_FULL`, with a `Retry-After` header      |
 
-## Setup
+## Design decisions
 
-### 1. Clone the repository
+**Why a queue?** Running code takes seconds, and many requests can arrive at once. The API only adds a job and answers right away, and workers take jobs at their own speed.
+
+**Why one pod per run?** Nothing is shared between two runs, so one program can't read or break another. The cost is speed, because every run waits for a pod to start.
+
+**Why use a hash as the job ID?** The ID is the SHA-256 hash of the language and the code. The same code always gets the same ID, which makes it easy to find a saved result or a run that is already in progress.
+
+**Why save output and publish it?** Redis pub/sub is fast, but it forgets messages. The worker also saves the output, so a client that connects late can still see what was printed before.
+
+## Security
+
+Running code from strangers is the main risk, so each runner pod is limited in several ways:
+
+| Risk                                 | Protection                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Reaching the internet or the cluster | A network policy blocks all traffic, and user code only starts after the block is active |
+| Taking over the container            | No root, no extra Linux capabilities, read-only file system                              |
+| Attacking the system kernel          | The default seccomp profile filters system calls                                         |
+| Using the Kubernetes API             | No credentials in the pod, and only the worker can manage pods                           |
+| Using all the resources              | Limits on CPU, memory, disk, processes and time                                          |
+
+**Known limits**
+
+- Pods share the kernel of their node, so a serious kernel bug could still break the isolation. gVisor or Kata Containers would add another layer.
+- There is no limit per user yet, so one client can fill the queue.
+
+This is a learning project. Don't open it to the public internet as it is.
+
+## Development
+
+For faster changes, run the API and the worker on your machine and keep Redis and the runner pods in the cluster.
 
 ```sh
-git clone https://github.com/HimansuThapa2059/code-engine
-cd code-engine
-```
-
-### 2. Configure environment
-
-```sh
+npm install
 cp .env.example .env
+task redis-password     # save this in .env as REDIS_PASSWORD
+kubectl scale deployment/code-engine-worker --replicas=0 -n code-engine
 ```
 
-Set `ADMIN_PASSWORD` to open the queue dashboard at `/admin/queues`. It stays off when the password is empty.
-
-### 3. Enter the dev environment
+Then run each of these in its own terminal:
 
 ```sh
-devbox shell
+task redis-port-forward
+npm run dev
+npm run dev:worker
 ```
 
-### 4. Create the local Kubernetes cluster
-
-```sh
-task cluster:create
-```
-
-### 5. Build and load the custom runner images
-
-```sh
-task runner:refresh
-```
-
-### 6. Deploy your changes to the cluster
-
-```sh
-task app:refresh
-```
-
-### 7. Port-forward the API if you want to use the in-cluster app
-
-```sh
-task app-port-forward
-```
-
-## Project Structure
+- **Tests:** `npm test` runs the tests against the running API, worker and cluster. It clears the Redis database.
+- **Queue dashboard:** set `ADMIN_PASSWORD` in `.env`, then open `/admin/queues`.
+- **Deploy your changes to the cluster:** run `task app:refresh`.
 
 ```text
-├── deploy/           # Helm chart and Kubernetes deployment templates
-├── docs/             # Architecture and execution flow diagrams
-├── frontend/         # Web editor built with React and Vite
-├── k8s/              # Runner pod template
-├── runners/          # Custom runner image for each language
-├── src/
-│   ├── cache/        # Redis result storage, buffered logs, and pub/sub
-│   ├── controllers/  # HTTP request handlers
-│   ├── lib/          # Kubernetes and language/runtime wiring
-│   ├── middlewares/  # Express middleware
-│   ├── queues/       # BullMQ queue configuration
-│   ├── routes/       # API routes
-│   ├── schemas/      # Request validation
-│   ├── services/     # Core orchestration logic
-│   ├── tests/        # Integration-style test coverage
-│   ├── types/        # Shared API and execution types
-│   ├── utils/        # Supporting utilities
-│   └── workers/      # Queue worker and runner pod lifecycle
-├── taskfile.yaml     # Local cluster and deployment commands
-└── devbox.json       # Local toolchain configuration
+├── deploy/      # Helm chart
+├── frontend/    # Web editor
+├── k8s/         # Runner pod template
+├── runners/     # Image for each language
+└── src/         # API and worker
 ```
 
-## Roadmap
+## Built with
 
-- Improve stream semantics and replay behavior further.
-- Add stronger sandboxing and runtime hardening.
-- Improve deployment and image refresh workflows for local Kubernetes development.
-- Explore scaling strategies based on queue pressure and worker capacity.
-
-## Why This Project
-
-This project exists to learn the hard parts of backend execution systems in a hands-on way:
-
-- isolated runtime design
-- queue-driven orchestration
-- Kubernetes-based execution
-- stream delivery and log replay
-- timeout vs runtime failure handling
-- practical tradeoffs between local development speed and cluster realism
+Node.js, TypeScript, Express, BullMQ, Redis, Kubernetes, Helm, Docker, React and Tailwind CSS.
 
 ## Contributing
 
-1. Fork and branch from the latest main line.
-2. Keep changes scoped and explain the behavior being changed.
-3. Add or update tests for execution, timeout, caching, or streaming behavior when relevant.
-4. Run:
+Issues and pull requests are welcome. Please keep each change small, add a test when the behavior changes, and run `npm run typecheck` and `npm test` first.
 
-```sh
-npm run typecheck
-npm test
-```
+## License
 
-<div align="center">
-Released under the <a href="LICENSE">MIT License</a>.
-</div>
+[MIT](LICENSE)

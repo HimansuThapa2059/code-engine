@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Code Engine system overview: client, API, Redis, worker and isolated runner pods">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8fb1f7"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#a09d92"/></marker></defs>
+<rect width="1140" height="590" rx="16" fill="#1b1a18"/>
+<rect x="222" y="24" width="898" height="542" rx="16" fill="#211f1c" stroke="#45433c" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="244" y="54" font-size="14" font-weight="600" text-anchor="start" fill="#b3b0a5">Kubernetes cluster</text>
+<rect x="20" y="121" width="140" height="150" rx="12" fill="#262521" stroke="#45433c" stroke-width="1.5"/>
+<g transform="translate(90.0 168.0)" fill="none" stroke="#8fb1f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="-15" y="-12" width="30" height="24" rx="4"/><path d="M-15 -4H15M-7 2l-3 3 3 3M0 8h6"/></g>
+<text x="90.0" y="210.0" font-size="17" font-weight="600" text-anchor="middle" fill="#f3f1ea">Client</text>
+<text x="90.0" y="231.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">web editor</text>
+<rect x="258" y="86" width="170" height="220" rx="12" fill="#262521" stroke="#45433c" stroke-width="1.5"/>
+<g transform="translate(343.0 150.0)" fill="none" stroke="#8fb1f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 -11C-13 -11 -8 -1 -15 0C-8 1 -13 11 -6 11M6 -11C13 -11 8 -1 15 0C8 1 13 11 6 11"/><path d="M-4 0h.01M0 0h.01M4 0h.01" stroke-width="3"/></g>
+<text x="343.0" y="192.0" font-size="17" font-weight="600" text-anchor="middle" fill="#f3f1ea">API</text>
+<text x="343.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">validates code</text>
+<text x="343.0" y="236.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">finds duplicates</text>
+<text x="343.0" y="256.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">streams output</text>
+<rect x="910" y="86" width="170" height="220" rx="12" fill="#262521" stroke="#45433c" stroke-width="1.5"/>
+<g transform="translate(995.0 150.0)" fill="none" stroke="#8fb1f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="-10" y="-10" width="20" height="20" rx="3"/><path d="M-4 -4h8v8h-8zM-5 -10v-5M5 -10v-5M-5 10v5M5 10v5M-10 -5h-5M-10 5h-5M10 -5h5M10 5h5"/></g>
+<text x="995.0" y="192.0" font-size="17" font-weight="600" text-anchor="middle" fill="#f3f1ea">Worker</text>
+<text x="995.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">takes jobs</text>
+<text x="995.0" y="236.0" font-size="13" font-weight="400" text-anchor="middle" fill="#b3b0a5">manages pods</text>
+<rect x="560" y="68" width="220" height="238" rx="12" fill="#262521" stroke="#45433c" stroke-width="1.5"/>
+<g transform="translate(632 99)" fill="none" stroke="#8fb1f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="0" cy="-9" rx="13" ry="4.5"/><path d="M-13 -9V9C-13 15 13 15 13 9V-9M-13 0C-13 6 13 6 13 0"/></g>
+<text x="660" y="105" font-size="17" font-weight="600" text-anchor="start" fill="#f3f1ea">Redis</text>
+<rect x="576" y="128" width="188" height="48" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="670" y="149" font-size="14" font-weight="600" text-anchor="middle" fill="#f3f1ea">Job queue</text>
+<text x="670" y="167" font-size="12.5" font-weight="400" text-anchor="middle" fill="#b3b0a5">BullMQ</text>
+<rect x="576" y="185" width="188" height="48" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="670" y="206" font-size="14" font-weight="600" text-anchor="middle" fill="#f3f1ea">Results</text>
+<text x="670" y="224" font-size="12.5" font-weight="400" text-anchor="middle" fill="#b3b0a5">saved output</text>
+<rect x="576" y="242" width="188" height="48" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="670" y="263" font-size="14" font-weight="600" text-anchor="middle" fill="#f3f1ea">Pub/sub</text>
+<text x="670" y="281" font-size="12.5" font-weight="400" text-anchor="middle" fill="#b3b0a5">live output</text>
+<line x1="164" y1="166" x2="254" y2="166" stroke="#8fb1f7" stroke-width="2" marker-end="url(#a)"/>
+<text x="191" y="156" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">code</text>
+<line x1="254" y1="226" x2="164" y2="226" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<text x="191" y="246" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">output</text>
+<line x1="432" y1="152" x2="572" y2="152" stroke="#8fb1f7" stroke-width="2" marker-end="url(#a)"/>
+<line x1="768" y1="152" x2="906" y2="152" stroke="#8fb1f7" stroke-width="2" marker-end="url(#a)"/>
+<text x="494" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">add job</text>
+<text x="845" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">next job</text>
+<line x1="572" y1="209" x2="432" y2="209" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<line x1="906" y1="209" x2="768" y2="209" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<text x="494" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">saved result</text>
+<text x="845" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">save result</text>
+<line x1="572" y1="266" x2="432" y2="266" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<line x1="906" y1="266" x2="768" y2="266" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<text x="494" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">live output</text>
+<text x="845" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#f3f1ea">publish output</text>
+<rect x="258" y="394" width="822" height="152" rx="12" fill="#262521" stroke="#8fb1f7" stroke-width="1.5"/>
+<g transform="translate(292 425)" fill="none" stroke="#8fb1f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -14 13 -7V7L0 14 -13 7V-7zM-13 -7 0 0 13 -7M0 0V14"/></g>
+<text x="316" y="431" font-size="17" font-weight="600" text-anchor="start" fill="#f3f1ea">Runner pod</text>
+<text x="420" y="431" font-size="13.5" font-weight="400" text-anchor="start" fill="#b3b0a5">a new one for every run</text>
+<rect x="278" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="339" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">JavaScript</text>
+<rect x="410" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="471" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">TypeScript</text>
+<rect x="542" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="603" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">Python</text>
+<rect x="674" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="735" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">Go</text>
+<rect x="806" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="867" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">C++</text>
+<rect x="938" y="452" width="122" height="34" rx="8" fill="#26344f" stroke="#26344f" stroke-width="1.5"/>
+<text x="999" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3f1ea">Java</text>
+<g transform="translate(286 517)" fill="none" stroke="#f09a92" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-6" y="-2" width="12" height="9" rx="2"/><path d="M-3.5 -2V-5C-3.5 -9.5 3.5 -9.5 3.5 -5V-2"/></g>
+<text x="302" y="522" font-size="13.5" font-weight="400" text-anchor="start" fill="#f3f1ea">No network</text>
+<g transform="translate(444 517)" fill="none" stroke="#f09a92" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-6" y="-2" width="12" height="9" rx="2"/><path d="M-3.5 -2V-5C-3.5 -9.5 3.5 -9.5 3.5 -5V-2"/></g>
+<text x="460" y="522" font-size="13.5" font-weight="400" text-anchor="start" fill="#f3f1ea">No root access</text>
+<g transform="translate(626 517)" fill="none" stroke="#f09a92" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-6" y="-2" width="12" height="9" rx="2"/><path d="M-3.5 -2V-5C-3.5 -9.5 3.5 -9.5 3.5 -5V-2"/></g>
+<text x="642" y="522" font-size="13.5" font-weight="400" text-anchor="start" fill="#f3f1ea">Read-only files</text>
+<g transform="translate(810 517)" fill="none" stroke="#f09a92" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-6" y="-2" width="12" height="9" rx="2"/><path d="M-3.5 -2V-5C-3.5 -9.5 3.5 -9.5 3.5 -5V-2"/></g>
+<text x="826" y="522" font-size="13.5" font-weight="400" text-anchor="start" fill="#f3f1ea">CPU, memory and time limits</text>
+<line x1="960" y1="310" x2="960" y2="390" stroke="#8fb1f7" stroke-width="2" marker-end="url(#a)"/>
+<text x="948" y="346" font-size="13" font-weight="400" text-anchor="end" fill="#f3f1ea">create,</text>
+<text x="948" y="363" font-size="13" font-weight="400" text-anchor="end" fill="#f3f1ea">delete</text>
+<line x1="1030" y1="390" x2="1030" y2="310" stroke="#a09d92" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
+<text x="1042" y="355" font-size="13" font-weight="400" text-anchor="start" fill="#f3f1ea">output</text>
+</svg>

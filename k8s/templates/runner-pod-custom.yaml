@@ -19,11 +19,32 @@ spec:
     seccompProfile:
       type: RuntimeDefault
 
-  containers:
-    - name: runner
-      image: ${IMAGE}
+  # The network policy starts a moment after the pod does.
+  # User code only runs once this check can no longer connect.
+  initContainers:
+    - name: wait-for-network-block
+      image: code-engine/runner-javascript:latest
       imagePullPolicy: IfNotPresent
-      securityContext:
+      command: ["sh", "-euc"]
+      args:
+        - |
+          command -v nc > /dev/null
+          end=$(($(date +%s) + ${NETWORK_TIMEOUT}))
+          blocked=0
+
+          while [ "$(date +%s)" -lt "$end" ]; do
+            if nc -z -w 1 "$KUBERNETES_SERVICE_HOST" "$KUBERNETES_SERVICE_PORT"; then
+              blocked=0
+              sleep 0.1
+            else
+              blocked=$((blocked + 1))
+              [ "$blocked" -lt 2 ] || exit 0
+            fi
+          done
+
+          echo "The network is still open"
+          exit 1
+      securityContext: &locked
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 3000
@@ -32,6 +53,19 @@ spec:
         capabilities:
           drop:
             - ALL
+      resources:
+        limits:
+          cpu: "500m"
+          memory: "64Mi"
+        requests:
+          cpu: "100m"
+          memory: "32Mi"
+
+  containers:
+    - name: runner
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      securityContext: *locked
 
       env:
         - name: USER_CODE_B64

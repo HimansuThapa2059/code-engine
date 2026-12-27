@@ -28,7 +28,7 @@ The current implementation supports JavaScript, TypeScript, Python, Go, C++ and 
 - **Live log streaming**: clients can open `GET /status/:jobId?stream=true` and receive NDJSON packets while the job is running.
 - **Replayable logs**: buffered logs are stored in Redis so reconnecting clients can replay previous output before continuing live.
 - **Runner hardening**: runner pods use the default seccomp profile, a process limit, and no Kubernetes credentials. Only the worker can manage pods.
-- **No network access**: a network policy blocks all traffic from runner pods, so submitted code cannot reach the cluster or the internet.
+- **No network access**: a network policy blocks all traffic from runner pods, so submitted code cannot reach the cluster or the internet. User code only starts after this block is active.
 - **Separate timeout handling**: infinite loops and slow programs are classified as `timeout`, distinct from normal runtime `error`.
 
 ## Execution Flow

@@ -3,7 +3,11 @@ import fs from "fs";
 import yaml from "js-yaml";
 import path from "path";
 import { config } from "../config";
-import { getLanguage, getPodTimeoutSeconds } from "./language";
+import {
+  getLanguage,
+  getPodTimeoutSeconds,
+  NETWORK_TIMEOUT_SECONDS,
+} from "./language";
 import { coreV1 } from "./k8s";
 
 export const createRunnerPod = async ({
@@ -41,6 +45,7 @@ export const createRunnerPod = async ({
     .replace(/\${USER_CODE_B64}/g, base64code)
     .replace(/\${RUN_TIMEOUT}/g, String(execTimeoutSeconds))
     .replace(/\${POD_TIMEOUT}/g, String(podTimeoutSeconds))
+    .replace(/\${NETWORK_TIMEOUT}/g, String(NETWORK_TIMEOUT_SECONDS))
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)
     .replace(/\${MEM_LIMIT}/g, langConfig.memoryLimit)
     .replace(/\${FILE_NAME}/g, langConfig.fileName)

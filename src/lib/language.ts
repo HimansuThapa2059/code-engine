@@ -58,7 +58,11 @@ export const getLanguage = (language: string): LanguageConfig => {
   return langConfig;
 };
 
+// Longest wait for the network policy before a run is stopped
+export const NETWORK_TIMEOUT_SECONDS = 15;
+
 export const getPodTimeoutSeconds = (language: string): number =>
   Math.ceil(config.codeExecTimeoutMs / 1000) +
   (getLanguage(language).compileTimeoutSeconds ?? 0) +
+  NETWORK_TIMEOUT_SECONDS +
   config.podDeadlineBufferSeconds;

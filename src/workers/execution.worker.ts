@@ -167,6 +167,7 @@ export const executionWorker = new Worker(
           const logRes = await coreV1.readNamespacedPodLog({
             name: podName,
             namespace: "code-engine",
+            container: "runner",
           });
           crashLogs = logRes;
 

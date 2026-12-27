@@ -5,7 +5,6 @@
 **Run untrusted code in isolated Kubernetes pods, with live output.**
 
 [![CI](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-2a5fc9.svg)](LICENSE)
 
 </div>
 

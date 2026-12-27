@@ -22,6 +22,15 @@ sub.on("message", (channel: string, message: string) => {
   listeners.get(channel)?.forEach((callback) => callback(message));
 });
 
+export const isRedisReady = (): Promise<boolean> =>
+  Promise.race([
+    redis.ping().then(
+      () => true,
+      () => false,
+    ),
+    new Promise<boolean>((resolve) => setTimeout(resolve, 500, false)),
+  ]);
+
 export const resultCache = {
   async get(hash: string): Promise<CachedResult | null> {
     const [statusData, logs] = await Promise.all([

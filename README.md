@@ -91,6 +91,7 @@ Request body:
 Typical behavior:
 
 - returns cached result immediately if the same request was already completed
+- runs the code again if the last run failed because of an `INTERNAL_ERROR`
 - returns queued/running status if the same request is already in progress
 - otherwise enqueues a new execution job and returns a `jobId`
 - `cached` is `true` when the result comes from an earlier run, and `false` for a new run

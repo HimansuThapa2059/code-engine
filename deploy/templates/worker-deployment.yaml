@@ -31,5 +31,10 @@ spec:
           env:
             - name: NODE_ENV
               value: {{ .Values.env | quote }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}

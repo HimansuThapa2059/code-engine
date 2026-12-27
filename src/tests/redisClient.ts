@@ -1,9 +1,11 @@
 import Redis from "ioredis";
+import { config } from "../config";
 
 export const redis = new Redis({
-  host: process.env["REDIS_HOST"] || "localhost",
-  port: Number(process.env["REDIS_PORT"]) || 6379,
-  db: Number(process.env["REDIS_DB"]) || 0,
+  host: config.redisHost,
+  port: config.redisPort,
+  db: config.redisDB,
+  ...(config.redisPassword && { password: config.redisPassword }),
 });
 
 export async function flushRedis() {

@@ -60,13 +60,16 @@ The fastest workflow right now is a hybrid setup:
 Typical local loop:
 
 ```sh
+kubectl scale deployment/code-engine-worker --replicas=0 -n code-engine
 kubectl port-forward svc/redis 6379:6379 -n code-engine
 npm run dev
 npm run dev:worker
 npm test
 ```
 
-This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
+Redis needs a password. Run `task redis-password` and save the value as `REDIS_PASSWORD` in `.env`.
+
+The first command stops the worker inside the cluster, so jobs go to your local worker. This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
 
 To use the web editor, start the frontend while the API is running and open `http://localhost:5173`:
 

@@ -56,6 +56,12 @@ tasks:
     cmds:
       - kubectl port-forward svc/redis 6379:6379 -n {{.NAMESPACE}} --address 0.0.0.0
 
+  redis-password:
+    desc: Print the Redis password for the local .env file
+    silent: true
+    cmds:
+      - kubectl get secret redis-auth -n {{.NAMESPACE}} -o jsonpath='{.data.password}' | base64 -d
+
   status:
     desc: Check pod distribution across nodes
     cmds:

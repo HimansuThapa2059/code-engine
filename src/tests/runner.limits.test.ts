@@ -41,6 +41,16 @@ describe("Runner limits", () => {
     expect(result.error.code).toBe("OUT_OF_MEMORY");
   }, 30000);
 
+  it("filters system calls", async () => {
+    const job = await runJob({
+      language: "python",
+      code: "print(open('/proc/self/status').read())",
+    });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.result).toMatch(/Seccomp:\s+2/);
+  }, 30000);
+
   it("blocks network access from user code", async () => {
     const job = await runJob({
       language: "javascript",

@@ -15,6 +15,9 @@ spec:
     tier: runners
   automountServiceAccountToken: false
   enableServiceLinks: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
 
   containers:
     - name: runner

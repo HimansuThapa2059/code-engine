@@ -21,7 +21,13 @@ spec:
       containers:
         - name: redis
           image: {{ .Values.redis.image }}
-          command: ["redis-server", "--maxmemory", "{{ .Values.redis.maxmemory }}", "--maxmemory-policy", "noeviction"]
+          command: ["redis-server", "--maxmemory", "{{ .Values.redis.maxmemory }}", "--maxmemory-policy", "noeviction", "--requirepass", "$(REDIS_PASSWORD)"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
           ports:
             - containerPort: 6379
           livenessProbe:

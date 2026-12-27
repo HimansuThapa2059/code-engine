@@ -46,6 +46,8 @@ worker:
 redis:
   image: redis:7-alpine
   maxmemory: "256mb"
+  # A random password is created if this is empty
+  password: ""
   resources:
     requests:
       cpu: "100m"

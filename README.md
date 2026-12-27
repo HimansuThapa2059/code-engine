@@ -27,6 +27,7 @@ The current implementation supports JavaScript, TypeScript, Python, Go, C++ and 
 - **Asynchronous orchestration**: the API enqueues work through BullMQ so request handling stays decoupled from execution.
 - **Live log streaming**: clients can open `GET /status/:jobId?stream=true` and receive NDJSON packets while the job is running.
 - **Replayable logs**: buffered logs are stored in Redis so reconnecting clients can replay previous output before continuing live.
+- **Runner hardening**: runner pods use the default seccomp profile, a process limit, and no Kubernetes credentials. Only the worker can manage pods.
 - **No network access**: a network policy blocks all traffic from runner pods, so submitted code cannot reach the cluster or the internet.
 - **Separate timeout handling**: infinite loops and slow programs are classified as `timeout`, distinct from normal runtime `error`.
 
@@ -59,13 +60,16 @@ The fastest workflow right now is a hybrid setup:
 Typical local loop:
 
 ```sh
+kubectl scale deployment/code-engine-worker --replicas=0 -n code-engine
 kubectl port-forward svc/redis 6379:6379 -n code-engine
 npm run dev
 npm run dev:worker
 npm test
 ```
 
-This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
+Redis needs a password. Run `task redis-password` and save the value as `REDIS_PASSWORD` in `.env`.
+
+The first command stops the worker inside the cluster, so jobs go to your local worker. This gives a much faster feedback loop than rebuilding and redeploying the full app image for every change.
 
 To use the web editor, start the frontend while the API is running and open `http://localhost:5173`:
 
@@ -91,6 +95,7 @@ Request body:
 Typical behavior:
 
 - returns cached result immediately if the same request was already completed
+- runs the code again if the last run failed because of an `INTERNAL_ERROR`
 - returns queued/running status if the same request is already in progress
 - otherwise enqueues a new execution job and returns a `jobId`
 - `cached` is `true` when the result comes from an earlier run, and `false` for a new run
@@ -185,10 +190,10 @@ task cluster:create
 task runner:refresh
 ```
 
-### 6. Deploy the stack with Helm
+### 6. Deploy your changes to the cluster
 
 ```sh
-task deploy
+task app:refresh
 ```
 
 ### 7. Port-forward the API if you want to use the in-cluster app

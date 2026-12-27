@@ -41,6 +41,34 @@ describe("Runner limits", () => {
     expect(result.error.code).toBe("OUT_OF_MEMORY");
   }, 30000);
 
+  it.each([124, 137, 143])("keeps exit code %i from user code", async (code) => {
+    const job = await runJob({
+      language: "python",
+      code: `import sys\nsys.exit(${code})`,
+    });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.exitCode).toBe(code);
+    expect(result.error.code).toBe("RUNTIME_ERROR");
+  }, 30000);
+
+  it("stops code that ignores the stop signal", async () => {
+    const job = await runJob({
+      language: "python",
+      code: [
+        "import signal, time",
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN)",
+        "for i in range(20):",
+        "    print(i)",
+        "    time.sleep(1)",
+      ].join("\n"),
+    });
+    const result = await waitForJob(job.jobId, 25000);
+
+    expect(result.status).toBe("timeout");
+    expect(result.result).not.toContain("12");
+  }, 30000);
+
   it("filters system calls", async () => {
     const job = await runJob({
       language: "python",

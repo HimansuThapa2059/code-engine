@@ -1,6 +1,7 @@
 import { runJob } from "./apiClient";
 import { closeRedis, flushRedis } from "./redisClient";
 import { collectStreamPackets } from "./streamClient";
+import { waitForJob } from "./waitForJob";
 
 beforeEach(async () => {
   await flushRedis();
@@ -53,4 +54,38 @@ describe("Stream replay", () => {
       jobId: job.jobId,
     });
   }, 20000);
+
+  it("replays the output of a failed run without changing it", async () => {
+    const job = await runJob({
+      language: "python",
+      code: "import sys\nprint('a\\n\\nb')\nsys.exit(1)",
+    });
+    await waitForJob(job.jobId);
+
+    const packets = await collectStreamPackets(job.jobId);
+    const output = packets.filter((packet) => packet.type !== "status");
+
+    expect(output).toEqual(
+      ["a\n", "\n", "b\n"].map((text) => ({
+        type: "stdout",
+        text,
+        jobId: job.jobId,
+      })),
+    );
+  }, 30000);
+
+  it("limits live output and keeps long text readable", async () => {
+    const job = await runJob({
+      language: "python",
+      code: "for i in range(10):\n    print('नेपाल' * 6000, flush=True)",
+    });
+    const packets = await collectStreamPackets(job.jobId);
+    const output = packets
+      .map((packet) => (packet.type === "status" ? "" : packet.text))
+      .join("");
+
+    expect(output).toContain("[Log truncated for size...]");
+    expect(output.length).toBeLessThan(200_000);
+    expect(output).not.toContain("\uFFFD");
+  }, 30000);
 });

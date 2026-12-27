@@ -3,8 +3,22 @@ version: "3"
 vars:
   NAMESPACE: code-engine
   CLUSTER_NAME: code-engine
+  APP_IMAGE: himansuthapa/code-engine:latest
 
 tasks:
+  app:load:
+    desc: Build the API and worker image and load it into the Kind cluster
+    cmds:
+      - docker build -t {{.APP_IMAGE}} .
+      - kind load docker-image {{.APP_IMAGE}} --name {{.CLUSTER_NAME}}
+
+  app:refresh:
+    desc: Rebuild the API and worker image, then deploy it
+    cmds:
+      - task: app:load
+      - task: deploy
+      - kubectl rollout restart deployment/code-engine deployment/code-engine-worker -n {{.NAMESPACE}}
+
   runner:build:
     desc: Build local runner images
     cmds:
@@ -35,6 +49,7 @@ tasks:
     desc: Create Kind cluster with node tiers and deploy infra
     cmds:
       - kind create cluster --name {{.CLUSTER_NAME}} --config kind-config.yaml
+      - task: app:load
       - task: deploy
 
   deploy:

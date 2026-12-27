@@ -190,10 +190,10 @@ task cluster:create
 task runner:refresh
 ```
 
-### 6. Deploy the stack with Helm
+### 6. Deploy your changes to the cluster
 
 ```sh
-task deploy
+task app:refresh
 ```
 
 ### 7. Port-forward the API if you want to use the in-cluster app

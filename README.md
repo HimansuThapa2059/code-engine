@@ -152,6 +152,7 @@ Failed requests always use the same format:
 | 401 | `UNAUTHORIZED` |
 | 404 | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | 413 | `REQUEST_TOO_LARGE` |
+| 415 | `INVALID_REQUEST`, for an unsupported encoding |
 | 500 | `INTERNAL_ERROR` |
 | 503 | `QUEUE_FULL`, with a `Retry-After` header |
 

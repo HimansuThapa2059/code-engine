@@ -22,8 +22,6 @@ app:
   queue:
     maxSize: 20
     concurrency: 5
-    maxRetries: 3
-    backoffDelayMs: 5000
 
   cache:
     ttlSeconds: 900

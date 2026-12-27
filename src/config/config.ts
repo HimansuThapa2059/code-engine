@@ -28,8 +28,6 @@ export type Config = Readonly<{
   // Queue / Worker
   maxQueueSize: number;
   workerConcurrency: number;
-  maxWorkerRetries: number;
-  backoffDelayMs: number;
 
   // Cache
   cacheTTLSeconds: number;
@@ -69,14 +67,6 @@ export const config: Config = Object.freeze({
   workerConcurrency: parsePositiveNumber(
     requireEnv("WORKER_CONCURRENCY", "5"),
     "WORKER_CONCURRENCY"
-  ),
-  maxWorkerRetries: parseNonNegativeNumber(
-    requireEnv("MAX_WORKER_RETRIES", "3"),
-    "MAX_WORKER_RETRIES"
-  ),
-  backoffDelayMs: parseNonNegativeNumber(
-    requireEnv("BACKOFF_DELAY_MS", "5000"),
-    "BACKOFF_DELAY_MS"
   ),
 
   // Cache

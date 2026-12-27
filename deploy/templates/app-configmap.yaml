@@ -11,8 +11,6 @@ data:
   POD_DEADLINE_BUFFER_SECONDS: {{ .Values.app.limits.podDeadlineBufferSeconds | quote }}
   MAX_QUEUE_SIZE: {{ .Values.app.queue.maxSize | quote }}
   WORKER_CONCURRENCY: {{ .Values.app.queue.concurrency | quote }}
-  MAX_WORKER_RETRIES: {{ .Values.app.queue.maxRetries | quote }}
-  BACKOFF_DELAY_MS: {{ .Values.app.queue.backoffDelayMs | quote }}
   CACHE_TTL_SECONDS: {{ .Values.app.cache.ttlSeconds | quote }}
   REDIS_HOST: "redis"
   REDIS_PORT: "6379"

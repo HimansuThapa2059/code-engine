@@ -68,17 +68,8 @@ export const statusController = async (
     });
 
     // Replay buffered logs for late subscribers
-    if (cached.result) {
-      const lines = cached.result.split("\n");
-      for (const line of lines) {
-        if (line.trim()) {
-          writeAndFlush({
-            type: cached.status === "error" ? "stderr" : "stdout",
-            text: line + "\n",
-            jobId: hashId,
-          });
-        }
-      }
+    for (const text of cached.result.match(/[^\n]*\n|[^\n]+/g) ?? []) {
+      writeAndFlush({ type: "stdout", text, jobId: hashId });
     }
 
     if (["success", "error", "timeout"].includes(cached.status)) {
@@ -86,7 +77,8 @@ export const statusController = async (
       return;
     }
 
-    const unsubscribe = await resultCache.subscribe(hashId, (msgData) => {
+    let unsubscribe: (() => void) | undefined;
+    unsubscribe = await resultCache.subscribe(hashId, (msgData) => {
       let msg: StreamPacket;
       try {
         msg = typeof msgData === "string" ? JSON.parse(msgData) : msgData;
@@ -100,14 +92,14 @@ export const statusController = async (
         msg.type === "status" &&
         ["success", "error", "timeout"].includes(msg.status)
       ) {
-        if (unsubscribe) unsubscribe();
+        unsubscribe?.();
         res.end();
       }
     });
 
-    req.on("close", () => {
-      if (unsubscribe) unsubscribe();
-    });
+    // The stream may have ended while subscribing
+    if (res.writableEnded || res.destroyed) unsubscribe();
+    req.on("close", unsubscribe);
   } catch (err) {
     next(err);
   }

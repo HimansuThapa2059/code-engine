@@ -1,7 +1,7 @@
 #!/bin/sh
 
 run() {
-  exec timeout "${RUN_TIMEOUT_SECONDS}s" node "$CODE_PATH"
+  limit "$RUN_TIMEOUT_SECONDS" node "$CODE_PATH"
 }
 
 . /runner/entrypoint.sh

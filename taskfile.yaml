@@ -69,7 +69,7 @@ tasks:
   redis-port-forward:
     desc: Forward Redis for local debugging/development
     cmds:
-      - kubectl port-forward svc/redis 6379:6379 -n {{.NAMESPACE}} --address 0.0.0.0
+      - kubectl port-forward svc/redis 6379:6379 -n {{.NAMESPACE}}
 
   redis-password:
     desc: Print the Redis password for the local .env file
@@ -85,4 +85,4 @@ tasks:
   app-port-forward:
     desc: Forward API to localhost:3000
     cmds:
-      - kubectl port-forward svc/code-engine 3000:80 -n {{.NAMESPACE}} --address 0.0.0.0
+      - kubectl port-forward svc/code-engine 3000:80 -n {{.NAMESPACE}}

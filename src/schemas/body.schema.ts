@@ -6,14 +6,14 @@ export const runBodySchema = z
     language: z
       .string()
       .trim()
+      .toLowerCase()
       .min(1, "Language is required")
-      .refine((lang) => Object.keys(languages).includes(lang.toLowerCase()), {
+      .refine((lang) => Object.keys(languages).includes(lang), {
         message: "Unsupported language",
       }),
     code: z
       .string()
-      .trim()
-      .min(1, "Code is required")
+      .refine((code) => code.trim() !== "", "Code is required")
       .max(10_000, "Code is too long"),
   })
   .strict();

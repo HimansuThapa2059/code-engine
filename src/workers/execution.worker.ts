@@ -62,20 +62,19 @@ export const executionWorker = new Worker(
 
       const logSource = new Log(kc);
       const logStream = new stream.PassThrough();
+      logStream.setEncoding("utf8"); // keeps characters split between chunks whole
 
-      logStream.on("data", async (chunk) => {
-        const text = chunk.toString();
+      logStream.on("data", async (chunk: string) => {
+        if (isTruncated) return;
+
+        isTruncated = fullOutput.length >= MAX_LOG_SIZE;
+        const text = isTruncated ? "\n[Log truncated for size...]\n" : chunk;
+        fullOutput += text;
 
         await resultCache.publish(hash, { type: "stdout", text, jobId: hash });
+        await resultCache.appendLog(hash, text);
 
-        if (fullOutput.length < MAX_LOG_SIZE) {
-          fullOutput += text;
-          await resultCache.appendLog(hash, text);
-        } else if (!isTruncated) {
-          isTruncated = true;
-          const msg = "\n[Log truncated for size...]\n";
-          fullOutput += msg;
-          await resultCache.appendLog(hash, msg);
+        if (isTruncated) {
           logger.warn("Execution log truncated", {
             ...jobContext,
             podName,

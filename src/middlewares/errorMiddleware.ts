@@ -9,11 +9,22 @@ const bodyErrors: Record<string, [number, ApiErrorCode, string]> = {
   "entity.too.large": [413, "REQUEST_TOO_LARGE", "Request body is too large"],
 };
 
-function toAppError(err: Error & { type?: string }): AppError {
+function toAppError(
+  err: Error & { type?: string; status?: number },
+): AppError {
   if (err instanceof AppError) return err;
 
   const bodyError = bodyErrors[err.type ?? ""];
   if (bodyError) return new AppError(...bodyError);
+
+  // Other bad requests, like an unsupported encoding or a broken URL
+  if (err.status && err.status >= 400 && err.status < 500) {
+    return new AppError(
+      err.status,
+      "INVALID_REQUEST",
+      "The request could not be read",
+    );
+  }
 
   return new AppError(500, "INTERNAL_ERROR", "Something went wrong");
 }

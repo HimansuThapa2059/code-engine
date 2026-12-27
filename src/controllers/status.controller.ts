@@ -68,17 +68,8 @@ export const statusController = async (
     });
 
     // Replay buffered logs for late subscribers
-    if (cached.result) {
-      const lines = cached.result.split("\n");
-      for (const line of lines) {
-        if (line.trim()) {
-          writeAndFlush({
-            type: cached.status === "error" ? "stderr" : "stdout",
-            text: line + "\n",
-            jobId: hashId,
-          });
-        }
-      }
+    for (const text of cached.result.match(/[^\n]*\n|[^\n]+/g) ?? []) {
+      writeAndFlush({ type: "stdout", text, jobId: hashId });
     }
 
     if (["success", "error", "timeout"].includes(cached.status)) {

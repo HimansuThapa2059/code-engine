@@ -16,6 +16,12 @@ export const redis = createRedisClient();
 const pub = createRedisClient();
 const sub = createRedisClient();
 
+const listeners = new Map<string, Set<(msg: string) => void>>();
+
+sub.on("message", (channel: string, message: string) => {
+  listeners.get(channel)?.forEach((callback) => callback(message));
+});
+
 export const resultCache = {
   async get(hash: string): Promise<CachedResult | null> {
     const [statusData, logs] = await Promise.all([
@@ -53,20 +59,18 @@ export const resultCache = {
   ): Promise<() => void> {
     const channel = `hash:${hash}`;
 
-    const handler = (ch: string, message: string) => {
-      if (ch === channel) callback(message);
-    };
+    const callbacks = listeners.get(channel) ?? new Set();
 
+    callbacks.add(callback);
+    listeners.set(channel, callbacks);
     await sub.subscribe(channel);
-    sub.on("message", handler);
 
     return async () => {
-      sub.removeListener("message", handler);
+      // Clients can leave twice: when the job ends and when they disconnect
+      if (!callbacks.delete(callback) || callbacks.size > 0) return;
 
-      // Only unsubscribe from the Redis channel if no local listeners remain
-      if (sub.listenerCount("message") === 0) {
-        await sub.unsubscribe(channel);
-      }
+      listeners.delete(channel);
+      await sub.unsubscribe(channel);
     };
   },
 

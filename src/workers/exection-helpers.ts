@@ -5,6 +5,7 @@ export type PodCompletion = {
   phase: string;
   reason?: string;
   exitCode?: number;
+  message?: string;
 };
 
 export const waitForPodCompletion = async (
@@ -27,11 +28,13 @@ export const waitForPodCompletion = async (
     if (phase === "Succeeded" || phase === "Failed") {
       const reason = res.status?.reason ?? terminated?.reason;
       const exitCode = terminated?.exitCode;
+      const message = terminated?.message?.trim();
 
       return {
         phase,
         ...(reason ? { reason } : {}),
         ...(exitCode !== undefined ? { exitCode } : {}),
+        ...(message ? { message } : {}),
       };
     }
     await new Promise((r) => setTimeout(r, 500));

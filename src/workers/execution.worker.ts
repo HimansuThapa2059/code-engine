@@ -100,10 +100,10 @@ export const executionWorker = new Worker(
       const isTimeout =
         completion.phase === "Timeout" ||
         completion.reason === "DeadlineExceeded" ||
-        completion.exitCode === 124 ||
-        completion.exitCode === 143;
+        completion.message === "TIMEOUT";
       const isOutOfMemory =
-        completion.reason === "OOMKilled" || completion.exitCode === 137;
+        completion.reason === "OOMKilled" ||
+        completion.message === "OUT_OF_MEMORY";
       const isSuccess = completion.phase === "Succeeded";
       const finalStatus: JobStatus = isTimeout
         ? "timeout"

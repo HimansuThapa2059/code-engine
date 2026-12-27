@@ -16,7 +16,7 @@ spec:
       labels:
         app: code-engine-worker
     spec:
-      serviceAccountName: code-engine-sa 
+      serviceAccountName: code-engine-worker-sa
       nodeSelector:
         tier: management
       containers:

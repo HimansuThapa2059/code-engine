@@ -99,13 +99,12 @@ jobs:
         env:
           FILE: ${{ matrix.file }}
         run: |
-          output=$(docker run --rm \
+          output=$(base64 --wrap 0 "runners/tests/$FILE" | docker run --rm --interactive --init \
             --network none \
             --read-only \
             --tmpfs /tmp:exec,mode=1777 \
             --user 1000:3000 \
             --env CODE_FILE_NAME="$FILE" \
-            --env USER_CODE_B64="$(base64 --wrap 0 "runners/tests/$FILE")" \
             --env COMPILE_TIMEOUT_SECONDS=30 \
             --env RUN_TIMEOUT_SECONDS=10 \
             "$IMAGE")

@@ -7,10 +7,10 @@ metadata:
     app: code-runner
     project: code-engine
     tier: runtime
-    job: "${JOB_LABEL}"
+    worker: "${WORKER}"
 spec:
   terminationGracePeriodSeconds: 0
-  activeDeadlineSeconds: ${POD_TIMEOUT}
+  activeDeadlineSeconds: ${MAX_AGE}
   restartPolicy: Never
   nodeSelector:
     tier: runners
@@ -66,11 +66,11 @@ spec:
     - name: runner
       image: ${IMAGE}
       imagePullPolicy: IfNotPresent
+      # Waits here until the worker sends the code
+      command: ["tail", "-f", "/dev/null"]
       securityContext: *locked
 
       env:
-        - name: USER_CODE_B64
-          value: "${USER_CODE_B64}"
         - name: CODE_FILE_NAME
           value: "${FILE_NAME}"
         - name: RUN_TIMEOUT_SECONDS

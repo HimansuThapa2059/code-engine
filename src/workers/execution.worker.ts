@@ -41,13 +41,7 @@ export const executionWorker = new Worker(
       config.cacheTTLSeconds,
     );
 
-    await resultCache.publish(hash, {
-      type: "status",
-      status: "running",
-      jobId: hash,
-      error: null,
-      exitCode: null,
-    });
+    await resultCache.notify(hash);
 
     try {
       await deletePodsOfJob(hash);
@@ -76,9 +70,11 @@ export const executionWorker = new Worker(
       let outputSaved = Promise.resolve();
       const saveOutput = (text: string) => {
         fullOutput += text;
+        const output = fullOutput;
+
         outputSaved = outputSaved.then(async () => {
-          await resultCache.publish(hash, { type: "stdout", text, jobId: hash });
-          await resultCache.appendLog(hash, text);
+          await resultCache.appendLog(hash, text, output);
+          await resultCache.notify(hash);
         });
       };
 
@@ -169,13 +165,7 @@ export const executionWorker = new Worker(
         config.cacheTTLSeconds,
       );
 
-      await resultCache.publish(hash, {
-        type: "status",
-        status: finalStatus,
-        jobId: hash,
-        error,
-        exitCode,
-      });
+      await resultCache.notify(hash);
 
       logger.info("Execution finished", {
         ...jobContext,
@@ -186,25 +176,15 @@ export const executionWorker = new Worker(
         exitCode: completion.exitCode ?? null,
       });
     } catch (err: any) {
-      let crashLogs = "";
       if (podName) {
         try {
-          const logRes = await coreV1.readNamespacedPodLog({
+          const podLog = await coreV1.readNamespacedPodLog({
             name: podName,
             namespace: "code-engine",
             container: "runner",
+            limitBytes: MAX_LOG_SIZE,
           });
-          crashLogs = logRes;
-
-          for (const line of crashLogs.split("\n")) {
-            if (line.trim()) {
-              await resultCache.publish(hash, {
-                type: "stderr",
-                text: line + "\n",
-                jobId: hash,
-              });
-            }
-          }
+          if (podLog.length > fullOutput.length) fullOutput = podLog;
         } catch (logErr) {
           logger.warn("Log fetch failed", {
             ...jobContext,
@@ -219,22 +199,15 @@ export const executionWorker = new Worker(
       };
       await resultCache.set(
         hash,
-        { status: "error", result: crashLogs, error, exitCode: null },
+        { status: "error", result: fullOutput, error, exitCode: null },
         config.cacheTTLSeconds,
       );
-      await resultCache.publish(hash, {
-        type: "status",
-        status: "error",
-        jobId: hash,
-        error,
-        exitCode: null,
-      });
+      await resultCache.notify(hash);
 
       logger.error("Execution failed", {
         ...jobContext,
         podName: podName ?? null,
         error: err.message,
-        hasCrashLogs: Boolean(crashLogs),
       });
     } finally {
       if (podName) {

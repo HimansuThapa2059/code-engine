@@ -1,5 +1,5 @@
 import { runJob } from "./apiClient";
-import { closeRedis, flushRedis } from "./redisClient";
+import { closeRedis, flushRedis, redis } from "./redisClient";
 import { collectStreamPackets } from "./streamClient";
 import { waitForJob } from "./waitForJob";
 
@@ -45,9 +45,8 @@ describe("Stream replay", () => {
     );
 
     expect(stdoutLines).toEqual(
-      expect.arrayContaining(["replay tick 1\n", "replay tick 2\n"]),
+      [1, 2, 3, 4].map((tick) => `replay tick ${tick}\n`),
     );
-    expect(stdoutLines).toContain("replay tick 4\n");
     expect(secondConnection.at(-1)).toMatchObject({
       type: "status",
       status: "success",
@@ -88,4 +87,54 @@ describe("Stream replay", () => {
     expect(output.length).toBeLessThan(200_000);
     expect(output).not.toContain("\uFFFD");
   }, 30000);
+
+  it("sends every line once, whenever a client joins", async () => {
+    const job = await runJob({
+      language: "javascript",
+      code: [
+        "let i = 0;",
+        "const timer = setInterval(() => {",
+        "  console.log(`line ${i++}`);",
+        "  if (i === 100) clearInterval(timer);",
+        "}, 30);",
+      ].join("\n"),
+    });
+    const expected = Array.from({ length: 100 }, (_, i) => `line ${i}\n`);
+
+    await collectStreamPackets(job.jobId, { stopAfterStdout: 1 });
+
+    const clients = await Promise.all(
+      Array.from({ length: 30 }, async (_, i) => {
+        await new Promise((resolve) => setTimeout(resolve, i * 100));
+        return collectStreamPackets(job.jobId);
+      }),
+    );
+
+    for (const packets of clients) {
+      const lines = packets
+        .map((packet) => (packet.type === "status" ? "" : packet.text))
+        .join("");
+      expect(lines).toBe(expected.join(""));
+      expect(packets.at(-1)).toMatchObject({ status: "success" });
+    }
+  }, 40000);
+
+  it("finishes even if the message about the result is lost", async () => {
+    const save = (status: string, result: string) =>
+      redis.set(
+        "hash:lost-message",
+        JSON.stringify({ status, result, error: null, exitCode: 0 }),
+      );
+
+    await save("queued", "");
+    const stream = collectStreamPackets("lost-message", { timeoutMs: 8000 });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await save("success", "done\n");
+
+    const packets = await stream;
+    expect(packets.slice(-2)).toMatchObject([
+      { type: "stdout", text: "done\n" },
+      { type: "status", status: "success" },
+    ]);
+  }, 12000);
 });

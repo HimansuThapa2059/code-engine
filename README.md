@@ -63,19 +63,19 @@ sequenceDiagram
         API->>Redis: Save as queued and add the job
         API-->>Client: 202 with jobId
         Client->>API: GET /status/:jobId?stream=true
-        API->>Redis: Replay saved output, then subscribe
+        API->>Redis: Subscribe, then read the saved output
         Redis->>Worker: Next job
         Worker->>Pod: Create an isolated pod
 
         loop While the code runs
             Pod-->>Worker: Output
-            Worker->>Redis: Save and publish output
-            Redis-->>API: Live output
+            Worker->>Redis: Save output and send a signal
+            Redis-->>API: New output
             API-->>Client: NDJSON packet
         end
 
         Pod-->>Worker: Exit code
-        Worker->>Redis: Save the result and publish the final status
+        Worker->>Redis: Save the result and send a signal
         Note over Worker,Redis: success, error or timeout
         Redis-->>API: Final status
         API-->>Client: Final packet, stream closes
@@ -208,6 +208,8 @@ Failed requests always have the same format:
 **Why use a hash as the job ID?** The ID is the SHA-256 hash of the language and the code. The same code always gets the same ID, which makes it easy to find a saved result or a run that is already in progress.
 
 **Why save output and publish it?** Redis pub/sub is fast, but it forgets messages. The worker also saves the output, so a client that connects late can still see what was printed before.
+
+**What if a live message is lost?** Redis pub/sub only signals that something new was saved. The output is always read from Redis, starting where the client stopped, so nothing is skipped or sent twice. The API also checks every 2 seconds in case a signal never arrives.
 
 **What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output and pods, then runs the code again. After a second crash, the job fails with `INTERNAL_ERROR`.
 

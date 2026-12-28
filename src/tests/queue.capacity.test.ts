@@ -1,5 +1,20 @@
-import { runJob } from "./apiClient";
+import { config } from "../config";
+import { api } from "./apiClient";
 import { closeRedis, flushRedis } from "./redisClient";
+
+const run = (code: string) =>
+  api.post(
+    "/run",
+    { language: "javascript", code },
+    { validateStatus: () => true },
+  );
+
+const fillQueue = () =>
+  Promise.all(
+    Array.from({ length: config.maxQueueSize }, (_, i) =>
+      run(`setTimeout(() => {}, 3000); // ${i}`),
+    ),
+  );
 
 beforeEach(async () => {
   await flushRedis();
@@ -10,35 +25,22 @@ afterAll(async () => {
 });
 
 describe("Queue capacity", () => {
-  it("rejects when queue is full", async () => {
-    const requests = Array.from({ length: 50 }, (_, i) =>
-      runJob({
-        language: "javascript",
-        code: `console.log("job-${i}")`,
-      })
-    );
+  it("accepts jobs up to the limit and rejects the rest", async () => {
+    const accepted = await fillQueue();
+    expect(new Set(accepted.map((res) => res.status))).toEqual(new Set([202]));
 
-    const results = await Promise.allSettled(requests);
-
-    const queueFull = results.filter(
-      (r) => r.status === "fulfilled" && r.value.status === "queue_full"
-    );
-
-    expect(queueFull.length).toBeGreaterThan(0);
+    const rejected = await run("console.log('one too many')");
+    expect(rejected.status).toBe(503);
+    expect(rejected.data.error.code).toBe("QUEUE_FULL");
+    expect(Number(rejected.headers["retry-after"])).toBeGreaterThan(0);
   });
 
-  it("keeps the limit when requests are rejected", async () => {
-    const requests = Array.from({ length: 60 }, (_, i) =>
-      runJob({
-        language: "javascript",
-        code: `console.log("limit-${i}")`,
-      })
+  it("rejects every copy of the same code when the queue is full", async () => {
+    await fillQueue();
+
+    const copies = await Promise.all(
+      Array.from({ length: 5 }, () => run("console.log('same')")),
     );
-
-    const results = await Promise.all(requests);
-    const accepted = results.filter((r) => r.status !== "queue_full");
-
-    // default limit is 20, small buffer for jobs finishing in between
-    expect(accepted.length).toBeLessThanOrEqual(25);
+    expect(copies.map((res) => res.status)).toEqual([503, 503, 503, 503, 503]);
   });
 });

@@ -6,7 +6,7 @@
     "email": "contact.himansuthapa@gmail.com",
     "url": "https://www.himansuthapa.com.np"
   },
-  "description": "A distributed code execution backend that runs untrusted JavaScript and Python in isolated Kubernetes runner pods using Redis and BullMQ.",
+  "description": "A distributed code execution backend that runs untrusted code in 6 languages inside isolated Kubernetes pods, using Redis and BullMQ.",
   "main": "dist/index.js",
   "scripts": {
     "prepare": "husky",

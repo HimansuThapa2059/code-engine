@@ -216,6 +216,21 @@ Failed requests always have the same format:
 
 **What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output, then runs the code again in a new pod. After a second crash, the job fails with `INTERNAL_ERROR`.
 
+## Speed
+
+Time from sending a small program to getting its result, measured on a local kind cluster:
+
+| Language   | New pod for every run | Waiting pod |
+| ---------- | --------------------- | ----------- |
+| Python     | about 6 s             | 0.1 s       |
+| JavaScript | about 6 s             | 0.1 s       |
+| TypeScript | about 6 s             | 0.3 s       |
+| Go         | about 6 s             | 0.4 s       |
+| C++        | about 6 s             | 0.5 s       |
+| Java       | about 6 s             | 0.7 s       |
+
+Go, C++ and Java include the time to compile. If no pod is waiting, a run takes about 5 seconds.
+
 ## Security
 
 Running code from strangers is the main risk, so each runner pod is limited in several ways:

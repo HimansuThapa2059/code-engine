@@ -25,6 +25,7 @@ I built it to learn how code execution platforms work behind the scenes: job que
 - **No repeated work**: the same code is not run twice while its result is saved
 - **Clear results**: success, error, timeout and out of memory are reported separately
 - **Overload protection**: when the queue is full, the API says so and tells the client when to retry
+- **Fair use**: each IP address can run 10 programs per minute, and 2 at the same time
 - **Web editor**: a small React app to write and run code in the browser
 
 ## How it works
@@ -190,15 +191,17 @@ Failed requests always have the same format:
 }
 ```
 
-| Status | Code                                           |
-| ------ | ---------------------------------------------- |
-| 400    | `INVALID_REQUEST`, `INVALID_JSON`              |
-| 401    | `UNAUTHORIZED`                                 |
-| 404    | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND`             |
-| 413    | `REQUEST_TOO_LARGE`                            |
-| 415    | `INVALID_REQUEST`, for an unsupported encoding |
-| 500    | `INTERNAL_ERROR`                               |
-| 503    | `QUEUE_FULL`, with a `Retry-After` header      |
+| Status | Code                                             |
+| ------ | ------------------------------------------------ |
+| 400    | `INVALID_REQUEST`, `INVALID_JSON`                |
+| 401    | `UNAUTHORIZED`                                   |
+| 404    | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND`               |
+| 413    | `REQUEST_TOO_LARGE`                              |
+| 415    | `INVALID_REQUEST`, for an unsupported encoding   |
+| 429    | `TOO_MANY_REQUESTS`, with a `Retry-After` header |
+| 429    | `TOO_MANY_RUNNING`                               |
+| 500    | `INTERNAL_ERROR`                                 |
+| 503    | `QUEUE_FULL`, with a `Retry-After` header        |
 
 ## Design decisions
 
@@ -242,11 +245,12 @@ Running code from strangers is the main risk, so each runner pod is limited in s
 | Attacking the system kernel          | The default seccomp profile filters system calls                                         |
 | Using the Kubernetes API             | No credentials in the pod, and only the worker can manage pods                           |
 | Using all the resources              | Limits on CPU, memory, disk, processes and time                                          |
+| Filling the queue                    | Each IP address can only run a few programs per minute, and at the same time             |
 
 **Known limits**
 
 - Pods share the kernel of their node, so a serious kernel bug could still break the isolation. gVisor or Kata Containers would add another layer.
-- There is no limit per user yet, so one client can fill the queue.
+- There are no user accounts, so the limits count IP addresses. People on the same network share them.
 
 This is a learning project. Don't open it to the public internet as it is.
 
@@ -270,6 +274,7 @@ npm run dev:worker
 ```
 
 - **Tests:** `npm test` runs the tests against the running API, worker and cluster. It clears the Redis database.
+- **Behind a proxy:** set `TRUST_PROXY=true`, otherwise everyone shares the same limits. Keep it off without a proxy, because clients could fake their address.
 - **Queue dashboard:** set `ADMIN_PASSWORD` in `.env`, then open `/admin/queues`.
 - **Deploy your changes to the cluster:** run `task app:refresh`.
 

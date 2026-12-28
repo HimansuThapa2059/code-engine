@@ -2,6 +2,7 @@ import "./env";
 import { LogLevel } from "../logger";
 import {
   optionalEnv,
+  parseBoolean,
   parseEnum,
   parseNonNegativeNumber,
   parsePositiveNumber,
@@ -19,11 +20,14 @@ export type Config = Readonly<{
   // Server
   port: number;
   logLevel: LogLevel;
+  trustProxy: boolean;
 
   // Code limits
   maxCodeSizeBytes: number;
   codeExecTimeoutMs: number;
   podDeadlineBufferSeconds: number;
+  maxRunsPerMinute: number;
+  maxRunsAtOnce: number;
 
   // Queue / Worker
   maxQueueSize: number;
@@ -48,6 +52,7 @@ export const config: Config = Object.freeze({
   // Server
   port: parsePositiveNumber(requireEnv("PORT", "3000"), "PORT"),
   logLevel: parseLogLevel(requireEnv("LOG_LEVEL", "INFO")),
+  trustProxy: parseBoolean(requireEnv("TRUST_PROXY", "false"), "TRUST_PROXY"),
 
   // Code limits
   maxCodeSizeBytes: parseSize(requireEnv("MAX_CODE_SIZE", "50kb"), "MAX_CODE_SIZE"),
@@ -58,6 +63,14 @@ export const config: Config = Object.freeze({
   podDeadlineBufferSeconds: parseNonNegativeNumber(
     requireEnv("POD_DEADLINE_BUFFER_SECONDS", "5"),
     "POD_DEADLINE_BUFFER_SECONDS"
+  ),
+  maxRunsPerMinute: parsePositiveNumber(
+    requireEnv("MAX_RUNS_PER_MINUTE", "10"),
+    "MAX_RUNS_PER_MINUTE"
+  ),
+  maxRunsAtOnce: parsePositiveNumber(
+    requireEnv("MAX_RUNS_AT_ONCE", "2"),
+    "MAX_RUNS_AT_ONCE"
   ),
 
   // Queue / Worker

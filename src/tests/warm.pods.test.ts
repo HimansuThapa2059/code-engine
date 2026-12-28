@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { runJob } from "./apiClient";
+import { closeQueue, queueJobs } from "./queueJobs";
 import { closeRedis, flushRedis } from "./redisClient";
 import { waitForJob } from "./waitForJob";
 
@@ -33,6 +34,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  await closeQueue();
   await closeRedis();
 });
 
@@ -45,7 +47,8 @@ describe("Warm pods", () => {
         `open('/tmp/used', 'w').write('${run}')`,
       ].join("\n");
 
-    const results = await Promise.all([1, 2, 3, 4].map((i) => run(code(i))));
+    const jobIds = await queueJobs("python", [1, 2, 3, 4].map(code));
+    const results = await Promise.all(jobIds.map((id) => waitForJob(id)));
     const lines = results.map(({ result }) => result.trim().split(" "));
 
     expect(lines.map(([used]) => used)).toEqual(Array(4).fill("False"));

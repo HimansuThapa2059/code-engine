@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import { config } from "../config";
-import { runJob } from "./apiClient";
+import { closeQueue, queueJobs } from "./queueJobs";
 import { closeRedis, flushRedis, redis } from "./redisClient";
 import { waitForJob } from "./waitForJob";
 
@@ -18,12 +18,11 @@ const crashingWorker = new Worker("run", null, {
 
 // More jobs than the real workers can take, so one is left for the crash
 async function crashDuringJob() {
-  await Promise.all(
-    Array.from({ length: 15 }, (_, i) =>
-      runJob({
-        language: "javascript",
-        code: `setTimeout(() => console.log("run ${i}"), 2000);`,
-      }),
+  await queueJobs(
+    "javascript",
+    Array.from(
+      { length: 15 },
+      (_, i) => `setTimeout(() => console.log("run ${i}"), 2000);`,
     ),
   );
 
@@ -38,6 +37,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await crashingWorker.close(true);
+  await closeQueue();
   await closeRedis();
 });
 

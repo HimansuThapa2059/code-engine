@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { logger } from "../logger";
 import { ApiErrorCode, sendError } from "../types/api";
-import { AppError, QueueFullError } from "../utils/errors";
+import { AppError, RetryLaterError } from "../utils/errors";
 
 // Errors thrown by express.json() have a type instead of a code
 const bodyErrors: Record<string, [number, ApiErrorCode, string]> = {
@@ -55,7 +55,7 @@ export const errorMiddleware = (
     return;
   }
 
-  if (err instanceof QueueFullError) {
+  if (err instanceof RetryLaterError) {
     res.setHeader("Retry-After", err.retryAfterSeconds);
   }
 

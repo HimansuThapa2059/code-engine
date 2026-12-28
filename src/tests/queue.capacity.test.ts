@@ -1,5 +1,6 @@
 import { config } from "../config";
 import { api } from "./apiClient";
+import { closeQueue, queueJobs } from "./queueJobs";
 import { closeRedis, flushRedis } from "./redisClient";
 
 const run = (code: string) =>
@@ -9,11 +10,10 @@ const run = (code: string) =>
     { validateStatus: () => true },
   );
 
-const fillQueue = () =>
-  Promise.all(
-    Array.from({ length: config.maxQueueSize }, (_, i) =>
-      run(`setTimeout(() => {}, 3000); // ${i}`),
-    ),
+const fillQueue = (count: number) =>
+  queueJobs(
+    "javascript",
+    Array.from({ length: count }, (_, i) => `setTimeout(() => {}, 3000); // ${i}`),
   );
 
 beforeEach(async () => {
@@ -21,13 +21,16 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  await closeQueue();
   await closeRedis();
 });
 
 describe("Queue capacity", () => {
   it("accepts jobs up to the limit and rejects the rest", async () => {
-    const accepted = await fillQueue();
-    expect(new Set(accepted.map((res) => res.status))).toEqual(new Set([202]));
+    await fillQueue(config.maxQueueSize - 1);
+
+    const accepted = await run("console.log('last place')");
+    expect(accepted.status).toBe(202);
 
     const rejected = await run("console.log('one too many')");
     expect(rejected.status).toBe(503);
@@ -36,7 +39,7 @@ describe("Queue capacity", () => {
   });
 
   it("rejects every copy of the same code when the queue is full", async () => {
-    await fillQueue();
+    await fillQueue(config.maxQueueSize);
 
     const copies = await Promise.all(
       Array.from({ length: 5 }, () => run("console.log('same')")),

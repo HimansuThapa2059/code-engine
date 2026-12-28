@@ -6,6 +6,7 @@ app:
   replicas: 1
   image: himansuthapa/code-engine:latest
   logLevel: DEBUG
+  trustProxy: false # true only behind one proxy or load balancer
   resources:
     limits:
       cpu: "500m"
@@ -18,6 +19,9 @@ app:
     maxCodeSize: 50kb
     execTimeoutMs: 10000
     podDeadlineBufferSeconds: 5
+    # For each IP address
+    maxRunsPerMinute: 10
+    maxRunsAtOnce: 2
 
   queue:
     maxSize: 20

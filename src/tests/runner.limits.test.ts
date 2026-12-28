@@ -1,4 +1,5 @@
 import { runJob } from "./apiClient";
+import { closeQueue, queueJobs } from "./queueJobs";
 import { closeRedis, flushRedis } from "./redisClient";
 import { waitForJob } from "./waitForJob";
 
@@ -7,6 +8,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  await closeQueue();
   await closeRedis();
 });
 
@@ -120,29 +122,27 @@ describe("Runner limits", () => {
   }, 30000);
 
   it("blocks the network from the first moment", async () => {
-    const jobs = await Promise.all(
+    const jobIds = await queueJobs(
+      "python",
       [1, 2, 3, 4].map((run) =>
-        runJob({
-          language: "python",
-          code: [
-            `# ${run}`,
-            "import socket, time",
-            "end = time.time() + 4",
-            "connected = 0",
-            "while time.time() < end:",
-            "    try:",
-            "        socket.create_connection(('10.96.0.1', 443), 0.2).close()",
-            "        connected += 1",
-            "    except OSError:",
-            "        pass",
-            "print('connected', connected)",
-          ].join("\n"),
-        }),
+        [
+          `# ${run}`,
+          "import socket, time",
+          "end = time.time() + 4",
+          "connected = 0",
+          "while time.time() < end:",
+          "    try:",
+          "        socket.create_connection(('10.96.0.1', 443), 0.2).close()",
+          "        connected += 1",
+          "    except OSError:",
+          "        pass",
+          "print('connected', connected)",
+        ].join("\n"),
       ),
     );
 
-    for (const job of jobs) {
-      const result = await waitForJob(job.jobId, 40000);
+    for (const jobId of jobIds) {
+      const result = await waitForJob(jobId, 40000);
       expect(result.result).toBe("connected 0\n");
     }
   }, 60000);

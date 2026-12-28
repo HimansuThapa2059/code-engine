@@ -9,16 +9,18 @@ RUN_TIMEOUT_SECONDS="${RUN_TIMEOUT_SECONDS:-10}"
 
 mkdir -p "$CODE_DIR"
 
-if [ -z "${USER_CODE_B64:-}" ]; then
-  echo "USER_CODE_B64 is required" >&2
-  exit 1
-fi
-
-printf '%s' "$USER_CODE_B64" | base64 -d > "$CODE_PATH"
+# The code arrives on stdin as one line of base64
+head -n 1 | base64 -d > "$CODE_PATH"
 
 # The worker reads this file to know why the program stopped
 report() {
   echo "$1" 2>/dev/null > /dev/termination-log || true
+}
+
+# Programs that Linux stopped because the pod had no memory left
+count_oom_kills() {
+  cat /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory/memory.oom_control \
+    2>/dev/null | awk '$1 == "oom_kill" { print $2; exit }'
 }
 
 # Usage: limit <seconds> <command>
@@ -35,6 +37,10 @@ limit() {
     esac
   fi
 
+  if [ "$code" -ne 0 ] && [ "$(count_oom_kills)" -gt 0 ] 2>/dev/null; then
+    report OUT_OF_MEMORY
+  fi
+
   [ "$code" -eq 0 ] || exit "$code"
 }
 
@@ -43,4 +49,7 @@ if ! command -v run >/dev/null 2>&1; then
   exit 1
 fi
 
-run
+# A process left behind would keep the output open
+trap 'kill -9 -1 2>/dev/null || true' EXIT
+
+run < /dev/null 2>&1

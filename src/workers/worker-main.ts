@@ -1,5 +1,6 @@
 import { redis } from "../cache/resultCache";
-import { deleteOldPods } from "../lib/k8s-runners";
+import { deleteOldPods, deletePodsOfThisWorker } from "../lib/k8s-runners";
+import { closeWarmPods, refreshWarmPods } from "../lib/warm-pods";
 import { logger } from "../logger";
 import { executionWorker } from "./execution.worker";
 
@@ -10,13 +11,26 @@ const cleanUp = () =>
     logger.warn("Pod cleanup failed", { error: err.message }),
   );
 
-cleanUp();
-setInterval(cleanUp, 60_000);
+const refresh = () => {
+  void cleanUp();
+  refreshWarmPods();
+};
+
+// Pods from before a crash must be gone before new ones are created
+const ready = deletePodsOfThisWorker()
+  .catch((err) => logger.warn("Pod cleanup failed", { error: err.message }))
+  .then(() => {
+    refresh();
+    setInterval(refresh, 60_000);
+    void executionWorker.run();
+  });
 
 const shutdown = async (signal: string) => {
   logger.warn(`${signal} received: Initiating graceful worker shutdown`);
 
+  await ready;
   await executionWorker.close();
+  await closeWarmPods();
 
   await redis.quit();
 

@@ -28,6 +28,7 @@ export type Config = Readonly<{
   // Queue / Worker
   maxQueueSize: number;
   workerConcurrency: number;
+  warmPodsPerLanguage: number;
 
   // Cache
   cacheTTLSeconds: number;
@@ -67,6 +68,10 @@ export const config: Config = Object.freeze({
   workerConcurrency: parsePositiveNumber(
     requireEnv("WORKER_CONCURRENCY", "5"),
     "WORKER_CONCURRENCY"
+  ),
+  warmPodsPerLanguage: parseNonNegativeNumber(
+    requireEnv("WARM_PODS_PER_LANGUAGE", "1"),
+    "WARM_PODS_PER_LANGUAGE"
   ),
 
   // Cache

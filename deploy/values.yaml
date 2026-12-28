@@ -23,6 +23,9 @@ app:
     maxSize: 20
     concurrency: 5
 
+  # Pods each worker keeps ready for every language, 0 turns this off
+  warmPodsPerLanguage: 1
+
   cache:
     ttlSeconds: 900
 

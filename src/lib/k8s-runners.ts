@@ -1,35 +1,29 @@
 import { V1Pod } from "@kubernetes/client-node";
 import fs from "fs";
+import os from "os";
 import yaml from "js-yaml";
 import path from "path";
 import { config } from "../config";
 import {
   getLanguage,
-  getPodTimeoutSeconds,
   NETWORK_TIMEOUT_SECONDS,
 } from "./language";
 import { coreV1 } from "./k8s";
 
-// Older than any run can take
-const MAX_POD_AGE_MS = 2 * 60 * 1000;
+// Kubernetes stops a pod at this age, whether it was used or not
+export const MAX_POD_AGE_MS = 15 * 60 * 1000;
 
-// Label values can have at most 63 characters
-const toJobLabel = (hash: string) => hash.slice(0, 63);
+const workerLabel = os
+  .hostname()
+  .replace(/[^a-zA-Z0-9]+/g, "-")
+  .slice(0, 63)
+  .replace(/^-|-$/g, "");
 
-export const createRunnerPod = async ({
-  language,
-  base64code,
-  hash,
-}: {
-  language: string;
-  base64code: string;
-  hash: string;
-}) => {
+export const createRunnerPod = async (language: string): Promise<string> => {
   const langKey = language.toLowerCase();
   const langConfig = getLanguage(language);
 
   const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
-  const podTimeoutSeconds = getPodTimeoutSeconds(language);
   const templatePath = path.resolve(
     __dirname,
     "../../k8s/templates",
@@ -48,11 +42,10 @@ export const createRunnerPod = async ({
 
   fileContent = fileContent
     .replace(/\${LANGUAGE}/g, langKey)
-    .replace(/\${JOB_LABEL}/g, toJobLabel(hash))
+    .replace(/\${WORKER}/g, workerLabel)
     .replace(/\${IMAGE}/g, langConfig.image)
-    .replace(/\${USER_CODE_B64}/g, base64code)
     .replace(/\${RUN_TIMEOUT}/g, String(execTimeoutSeconds))
-    .replace(/\${POD_TIMEOUT}/g, String(podTimeoutSeconds))
+    .replace(/\${MAX_AGE}/g, String(MAX_POD_AGE_MS / 1000))
     .replace(/\${NETWORK_TIMEOUT}/g, String(NETWORK_TIMEOUT_SECONDS))
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)
     .replace(/\${MEM_LIMIT}/g, langConfig.memoryLimit)
@@ -70,7 +63,9 @@ export const createRunnerPod = async ({
     body: pod,
   });
 
-  return res.metadata?.name;
+  const name = res.metadata?.name;
+  if (!name) throw new Error("Failed to create a runner pod");
+  return name;
 };
 
 export const deletePod = async (name: string) => {
@@ -96,8 +91,8 @@ async function deletePods(
 }
 
 // A worker that crashed can't delete its own pods
-export const deletePodsOfJob = (hash: string) =>
-  deletePods(`app=code-runner,job=${toJobLabel(hash)}`);
+export const deletePodsOfThisWorker = () =>
+  deletePods(`app=code-runner,worker=${workerLabel}`);
 
 export const deleteOldPods = () =>
   deletePods("app=code-runner", (pod) => {

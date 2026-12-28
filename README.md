@@ -20,6 +20,7 @@ I built it to learn how code execution platforms work behind the scenes: job que
 ## Features
 
 - **Isolated runs**: every run gets a new pod with no network, no root access and strict limits
+- **Fast start**: pods wait for code, so a small program can finish in under half a second
 - **Live output**: output is streamed line by line, and can be replayed if you connect late
 - **No repeated work**: the same code is not run twice while its result is saved
 - **Clear results**: success, error, timeout and out of memory are reported separately
@@ -65,7 +66,7 @@ sequenceDiagram
         Client->>API: GET /status/:jobId?stream=true
         API->>Redis: Subscribe, then read the saved output
         Redis->>Worker: Next job
-        Worker->>Pod: Create an isolated pod
+        Worker->>Pod: Send the code to a waiting pod
 
         loop While the code runs
             Pod-->>Worker: Output
@@ -203,7 +204,9 @@ Failed requests always have the same format:
 
 **Why a queue?** Running code takes seconds, and many requests can arrive at once. The API only adds a job and answers right away, and workers take jobs at their own speed.
 
-**Why one pod per run?** Nothing is shared between two runs, so one program can't read or break another. The cost is speed, because every run waits for a pod to start.
+**Why one pod per run?** Nothing is shared between two runs, so one program can't read or break another. Starting a pod takes about 5 seconds, so pods are started before they are needed.
+
+**How do runs start fast?** Each worker keeps one pod per language ready, with its network already blocked. A run takes a waiting pod, and the worker starts the next one in the background. If no pod is ready, the run waits for a new one. The cost is memory, because the pods wait even when nobody runs code. `WARM_PODS_PER_LANGUAGE` changes how many are kept.
 
 **Why use a hash as the job ID?** The ID is the SHA-256 hash of the language and the code. The same code always gets the same ID, which makes it easy to find a saved result or a run that is already in progress.
 
@@ -211,7 +214,22 @@ Failed requests always have the same format:
 
 **What if a live message is lost?** Redis pub/sub only signals that something new was saved. The output is always read from Redis, starting where the client stopped, so nothing is skipped or sent twice. The API also checks every 2 seconds in case a signal never arrives.
 
-**What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output and pods, then runs the code again. After a second crash, the job fails with `INTERNAL_ERROR`.
+**What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output, then runs the code again in a new pod. After a second crash, the job fails with `INTERNAL_ERROR`.
+
+## Speed
+
+Time from sending a small program to getting its result, measured on a local kind cluster:
+
+| Language   | New pod for every run | Waiting pod |
+| ---------- | --------------------- | ----------- |
+| Python     | about 6 s             | 0.1 s       |
+| JavaScript | about 6 s             | 0.1 s       |
+| TypeScript | about 6 s             | 0.3 s       |
+| Go         | about 6 s             | 0.4 s       |
+| C++        | about 6 s             | 0.5 s       |
+| Java       | about 6 s             | 0.7 s       |
+
+Go, C++ and Java include the time to compile. If no pod is waiting, a run takes about 5 seconds.
 
 ## Security
 

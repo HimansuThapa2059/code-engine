@@ -1,12 +1,12 @@
 import { runQueue } from "../queues/run.queue";
 import { redis, resultCache } from "../cache/resultCache";
 import { QueueFullError } from "../utils/errors";
+import { sleep } from "../utils/sleep";
 import { hashCode } from "../utils/createHash";
 import { config } from "../config";
 import { JobResponse } from "../types/api";
 import { CachedResult } from "../types/types";
 
-const QUEUE_SIZE_KEY = "run:queue:size";
 const RETRY_AFTER_SECONDS = 5;
 
 const queuedJob: CachedResult = {
@@ -49,17 +49,16 @@ export async function runService({
   code,
 }: RunServiceProps): Promise<RunServiceResult> {
   const hash = hashCode(language, code);
-
-  // 1. Check existing state
-  const existing = await findReusableResult(hash);
-  if (existing) return toResult(hash, existing);
-
-  // 2. Concurrency Guard: Prevent multiple API nodes from queuing the same hash
   const lockKey = `lock:run:${hash}`;
-  const acquired = await redis.set(lockKey, "locked", "EX", 10, "NX");
 
-  if (!acquired) {
-    return toResult(hash, queuedJob);
+  // Only one request at a time can queue the same code. The others wait for
+  // its answer, because the queue may be full.
+  while (true) {
+    const existing = await findReusableResult(hash);
+    if (existing) return toResult(hash, existing);
+
+    if (await redis.set(lockKey, "locked", "EX", 10, "NX")) break;
+    await sleep(50);
   }
 
   try {
@@ -67,10 +66,19 @@ export async function runService({
     const latest = await findReusableResult(hash);
     if (latest) return toResult(hash, latest);
 
-    return await queueJob(hash, language, code);
+    return await inOrder(() => queueJob(hash, language, code));
   } finally {
     await redis.del(lockKey);
   }
+}
+
+// Jobs are added one by one, so every check sees the real queue size
+let lastJob: Promise<unknown> = Promise.resolve();
+
+function inOrder<T>(addJob: () => Promise<T>): Promise<T> {
+  const result = lastJob.then(addJob);
+  lastJob = result.catch(() => {});
+  return result;
 }
 
 async function queueJob(
@@ -78,14 +86,12 @@ async function queueJob(
   language: string,
   code: string,
 ): Promise<RunServiceResult> {
-  try {
-    // 3. Global Capacity Check
-    const currentQueueSize = await redis.incr(QUEUE_SIZE_KEY);
-    if (currentQueueSize > config.maxQueueSize) {
-      throw new QueueFullError(RETRY_AFTER_SECONDS);
-    }
+  const queueSize = await runQueue.getJobCountByTypes("waiting", "active");
+  if (queueSize >= config.maxQueueSize) {
+    throw new QueueFullError(RETRY_AFTER_SECONDS);
+  }
 
-    // 4. Atomic Handover to Worker
+  try {
     // Set status to queued so polling works before BullMQ picks it up
     await resultCache.del(hash);
     await resultCache.set(hash, queuedJob, config.cacheTTLSeconds);
@@ -103,7 +109,6 @@ async function queueJob(
 
     return toResult(hash, queuedJob);
   } catch (err) {
-    await redis.decr(QUEUE_SIZE_KEY);
     await resultCache.del(hash);
     throw err;
   }

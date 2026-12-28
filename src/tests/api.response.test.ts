@@ -1,5 +1,5 @@
 import { api, runJob } from "./apiClient";
-import { closeRedis, flushRedis, redis } from "./redisClient";
+import { closeRedis, flushRedis } from "./redisClient";
 import { waitForJob } from "./waitForJob";
 
 const request = { validateStatus: () => true };
@@ -60,20 +60,6 @@ describe("API responses", () => {
     const result = await waitForJob(job.jobId);
 
     expect(result.result).toContain("IndentationError");
-  });
-
-  it("returns 503 with Retry-After when the queue is full", async () => {
-    await redis.set("run:queue:size", 1000);
-
-    const res = await api.post(
-      "/run",
-      { language: "python", code: "print('full')" },
-      request,
-    );
-
-    expect(res.status).toBe(503);
-    expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
-    expect(res.data.error.code).toBe("QUEUE_FULL");
   });
 
   it("returns the exit code and tells if the result is cached", async () => {

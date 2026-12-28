@@ -58,6 +58,10 @@ export const resultCache = {
     await redis.del(`hash:${hash}`, `logs:${hash}`);
   },
 
+  async clearLog(hash: string): Promise<void> {
+    await redis.del(`logs:${hash}`);
+  },
+
   async publish(hash: string, packet: StreamPacket): Promise<void> {
     await pub.publish(`hash:${hash}`, JSON.stringify(packet));
   },

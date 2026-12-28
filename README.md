@@ -209,6 +209,8 @@ Failed requests always have the same format:
 
 **Why save output and publish it?** Redis pub/sub is fast, but it forgets messages. The worker also saves the output, so a client that connects late can still see what was printed before.
 
+**What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output and pods, then runs the code again. After a second crash, the job fails with `INTERNAL_ERROR`.
+
 ## Security
 
 Running code from strangers is the main risk, so each runner pod is limited in several ways:

@@ -10,9 +10,16 @@ import {
 } from "./language";
 import { coreV1 } from "./k8s";
 
+// Older than any run can take
+const MAX_POD_AGE_MS = 2 * 60 * 1000;
+
+// Label values can have at most 63 characters
+const toJobLabel = (hash: string) => hash.slice(0, 63);
+
 export const createRunnerPod = async ({
   language,
   base64code,
+  hash,
 }: {
   language: string;
   base64code: string;
@@ -41,6 +48,7 @@ export const createRunnerPod = async ({
 
   fileContent = fileContent
     .replace(/\${LANGUAGE}/g, langKey)
+    .replace(/\${JOB_LABEL}/g, toJobLabel(hash))
     .replace(/\${IMAGE}/g, langConfig.image)
     .replace(/\${USER_CODE_B64}/g, base64code)
     .replace(/\${RUN_TIMEOUT}/g, String(execTimeoutSeconds))
@@ -70,3 +78,29 @@ export const deletePod = async (name: string) => {
     await coreV1.deleteNamespacedPod({ namespace: "code-engine", name });
   } catch (e) {}
 };
+
+async function deletePods(
+  labelSelector: string,
+  shouldDelete: (pod: V1Pod) => boolean = () => true,
+) {
+  const { items } = await coreV1.listNamespacedPod({
+    namespace: "code-engine",
+    labelSelector,
+  });
+
+  await Promise.all(
+    items
+      .filter(shouldDelete)
+      .map((pod) => deletePod(pod.metadata?.name ?? "")),
+  );
+}
+
+// A worker that crashed can't delete its own pods
+export const deletePodsOfJob = (hash: string) =>
+  deletePods(`app=code-runner,job=${toJobLabel(hash)}`);
+
+export const deleteOldPods = () =>
+  deletePods("app=code-runner", (pod) => {
+    const created = pod.metadata?.creationTimestamp?.getTime() ?? Date.now();
+    return Date.now() - created > MAX_POD_AGE_MS;
+  });

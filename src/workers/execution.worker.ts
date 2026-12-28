@@ -1,16 +1,21 @@
 import { Worker } from "bullmq";
 import { Log } from "@kubernetes/client-node";
-import { redis, resultCache } from "../cache/resultCache";
+import { resultCache } from "../cache/resultCache";
 import { config } from "../config";
 import { JobError, JobStatus } from "../types/types";
 import { coreV1, kc } from "../lib/k8s";
 import stream from "stream";
-import { createRunnerPod, deletePod } from "../lib/k8s-runners";
+import {
+  createRunnerPod,
+  deletePod,
+  deletePodsOfJob,
+} from "../lib/k8s-runners";
 import { logger } from "../logger";
+import { sleep } from "../utils/sleep";
 import { waitForPodCompletion, waitForPodRunning } from "./exection-helpers";
 
-const QUEUE_SIZE_KEY = "run:queue:size";
 const MAX_LOG_SIZE = 100 * 1024;
+const MAX_LOG_WAIT_MS = 5000;
 
 export const executionWorker = new Worker(
   "run",
@@ -28,6 +33,8 @@ export const executionWorker = new Worker(
 
     logger.info("Execution started", jobContext);
 
+    // This may be a second try after a worker crashed
+    await resultCache.clearLog(hash);
     await resultCache.set(
       hash,
       { status: "running", result: "", error: null, exitCode: null },
@@ -43,6 +50,8 @@ export const executionWorker = new Worker(
     });
 
     try {
+      await deletePodsOfJob(hash);
+
       const base64code = Buffer.from(code, "utf-8").toString("base64");
       podName = await createRunnerPod({ language, base64code, hash });
 
@@ -64,15 +73,20 @@ export const executionWorker = new Worker(
       const logStream = new stream.PassThrough();
       logStream.setEncoding("utf8"); // keeps characters split between chunks whole
 
-      logStream.on("data", async (chunk: string) => {
+      let outputSaved = Promise.resolve();
+      const saveOutput = (text: string) => {
+        fullOutput += text;
+        outputSaved = outputSaved.then(async () => {
+          await resultCache.publish(hash, { type: "stdout", text, jobId: hash });
+          await resultCache.appendLog(hash, text);
+        });
+      };
+
+      logStream.on("data", (chunk: string) => {
         if (isTruncated) return;
 
         isTruncated = fullOutput.length >= MAX_LOG_SIZE;
-        const text = isTruncated ? "\n[Log truncated for size...]\n" : chunk;
-        fullOutput += text;
-
-        await resultCache.publish(hash, { type: "stdout", text, jobId: hash });
-        await resultCache.appendLog(hash, text);
+        saveOutput(isTruncated ? "\n[Log truncated for size...]\n" : chunk);
 
         if (isTruncated) {
           logger.warn("Execution log truncated", {
@@ -82,6 +96,10 @@ export const executionWorker = new Worker(
           });
         }
       });
+
+      const logEnded = new Promise<boolean>((resolve) =>
+        logStream.on("end", () => resolve(true)),
+      );
 
       logRequest = await logSource.log(
         "code-engine",
@@ -93,9 +111,17 @@ export const executionWorker = new Worker(
 
       const completion = await waitForPodCompletion(podName, language);
 
-      // Brief delay to ensure log stream flushes final buffers
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      if (logRequest) logRequest.abort();
+      // The log can still be arriving after the program has stopped
+      const isComplete = await Promise.race([
+        logEnded,
+        sleep(MAX_LOG_WAIT_MS).then(() => false),
+      ]);
+      logRequest.abort();
+
+      if (!isComplete && !isTruncated) {
+        saveOutput("\n[Some output may be missing...]\n");
+      }
+      await outputSaved;
 
       const isTimeout =
         completion.phase === "Timeout" ||
@@ -218,7 +244,6 @@ export const executionWorker = new Worker(
           podName,
         });
       }
-      await redis.decr(QUEUE_SIZE_KEY);
     }
   },
   {
@@ -231,5 +256,6 @@ export const executionWorker = new Worker(
     },
     concurrency: config.workerConcurrency,
     lockDuration: config.codeExecTimeoutMs + 5000,
+    stalledInterval: 5000, // how often to look for jobs of crashed workers
   },
 );

@@ -6,16 +6,17 @@ metadata:
 data:
   PORT: {{ .Values.app.port | quote }}
   LOG_LEVEL: {{ .Values.app.logLevel | quote }}
-  MAX_CODE_SIZE: {{ .Values.app.limits.maxCodeSize | quote }}
-  CODE_EXEC_TIMEOUT_MS: {{ .Values.app.limits.execTimeoutMs | quote }}
-  POD_DEADLINE_BUFFER_SECONDS: {{ .Values.app.limits.podDeadlineBufferSeconds | quote }}
-  MAX_RUNS_PER_MINUTE: {{ .Values.app.limits.maxRunsPerMinute | quote }}
-  MAX_RUNS_AT_ONCE: {{ .Values.app.limits.maxRunsAtOnce | quote }}
+  ALLOWED_ORIGINS: {{ .Values.app.allowedOrigins | quote }}
   TRUST_PROXY: {{ .Values.app.trustProxy | quote }}
-  MAX_QUEUE_SIZE: {{ .Values.app.queue.maxSize | quote }}
-  WORKER_CONCURRENCY: {{ .Values.app.queue.concurrency | quote }}
+  MAX_SESSIONS: {{ .Values.app.places.maxSessions | quote }}
+  MAX_WAITING: {{ .Values.app.places.maxWaiting | quote }}
+  MAX_SESSIONS_PER_PERSON: {{ .Values.app.places.maxSessionsPerPerson | quote }}
+  MAX_STARTS_PER_MINUTE: {{ .Values.app.places.maxStartsPerMinute | quote }}
+  IDLE_TIMEOUT_SECONDS: {{ .Values.app.time.idle | quote }}
+  MAX_SESSION_SECONDS: {{ .Values.app.time.maxSession | quote }}
+  CPU_TIME_SECONDS: {{ .Values.app.time.cpu | quote }}
+  RECONNECT_SECONDS: {{ .Values.app.time.reconnect | quote }}
   WARM_PODS_PER_LANGUAGE: {{ .Values.app.warmPodsPerLanguage | quote }}
-  CACHE_TTL_SECONDS: {{ .Values.app.cache.ttlSeconds | quote }}
   REDIS_HOST: "redis"
   REDIS_PORT: "6379"
   REDIS_DB: "0"

@@ -73,10 +73,12 @@ spec:
       env:
         - name: CODE_FILE_NAME
           value: "${FILE_NAME}"
-        - name: RUN_TIMEOUT_SECONDS
-          value: "${RUN_TIMEOUT}"
+        - name: CPU_TIME_SECONDS
+          value: "${CPU_TIME}"
         - name: COMPILE_TIMEOUT_SECONDS
           value: "${COMPILE_TIMEOUT}"
+        - name: TERM
+          value: "xterm-256color"
 ${DYNAMIC_ENV}
 
       volumeMounts:

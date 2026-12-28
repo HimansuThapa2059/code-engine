@@ -1,73 +1,39 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
-const UNREACHABLE = "Can't reach the API. Check that it is running.";
 
-export type JobStatus = "queued" | "running" | "success" | "error" | "timeout";
-
-export type Job = {
-  jobId: string;
-  status: JobStatus;
-  result: string;
-  error: { code: string; message: string } | null;
-  cached?: boolean;
+export type Capacity = {
+  running: number;
+  maxRunning: number;
+  waiting: number;
+  maxWaiting: number;
+  idleTimeoutSeconds: number;
 };
 
-export type StreamPacket =
-  | { type: "stdout" | "stderr"; text: string }
-  | { type: "status"; status: JobStatus };
+export type Exit = {
+  status: "success" | "error" | "stopped";
+  code: string | null;
+  message: string | null;
+  exitCode: number | null;
+};
 
-export const isFinished = (status: JobStatus) =>
-  status === "success" || status === "error" || status === "timeout";
+export type ServerMessage =
+  | { type: "created"; sessionId: string }
+  | { type: "waiting"; position: number }
+  | { type: "error"; code: string; message: string }
+  | ((
+      | { type: "running" | "active" }
+      | { type: "output"; data: string }
+      | { type: "idle"; secondsLeft: number }
+      | ({ type: "exit" } & Exit)
+    ) & { seq: number });
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(API_URL + path, init).catch(() => {
-    throw new Error(UNREACHABLE);
-  });
-
-  if (res.ok) return res;
-
-  const body = await res.json().catch(() => null);
-  throw new Error(body?.error?.message ?? UNREACHABLE);
+export function openSocket(): WebSocket {
+  const url = new URL(`${API_URL}/sessions`, location.href);
+  url.protocol = url.protocol.replace("http", "ws");
+  return new WebSocket(url);
 }
 
-export async function submitCode(
-  language: string,
-  code: string,
-  signal: AbortSignal,
-): Promise<Job> {
-  const res = await request("/run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ language, code }),
-    signal,
-  });
+export async function getCapacity(signal: AbortSignal): Promise<Capacity> {
+  const res = await fetch(`${API_URL}/capacity`, { signal });
+  if (!res.ok) throw new Error("Could not load the capacity");
   return (await res.json()).data;
-}
-
-export async function getJob(jobId: string, signal: AbortSignal): Promise<Job> {
-  const res = await request(`/status/${jobId}`, { signal });
-  return (await res.json()).data;
-}
-
-export async function streamJob(
-  jobId: string,
-  signal: AbortSignal,
-  onPacket: (packet: StreamPacket) => void,
-) {
-  const res = await request(`/status/${jobId}?stream=true`, { signal });
-  if (!res.body) return;
-
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) return;
-
-    const lines = (buffer + value).split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      if (line.trim()) onPacket(JSON.parse(line));
-    }
-  }
 }

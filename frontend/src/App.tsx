@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "./components/Button";
 import { CodeEditor } from "./components/CodeEditor";
 import { Header } from "./components/Header";
-import { PlayIcon } from "./components/icons";
-import { OutputPanel } from "./components/OutputPanel";
+import { PlayIcon, StopIcon } from "./components/icons";
 import { Panel } from "./components/Panel";
 import { Select } from "./components/Select";
+import type { TerminalHandle } from "./components/Terminal";
+import { TerminalPanel } from "./components/TerminalPanel";
 import { findLanguage, languages, type Language } from "./lib/languages";
 import { storage } from "./lib/storage";
-import { useRunner } from "./lib/useRunner";
+import { useCapacity } from "./lib/useCapacity";
+import { useSession } from "./lib/useSession";
 
 const MAX_CODE_LENGTH = 10_000;
 const RUN_SHORTCUT = navigator.platform.startsWith("Mac") ? "⌘ Enter" : "Ctrl Enter";
@@ -22,12 +24,14 @@ export function App() {
   );
   const [code, setCode] = useState(() => loadCode(language));
   const [replacedCode, setReplacedCode] = useState<string | null>(null);
-  const { run, start, reset } = useRunner();
+  const terminal = useRef<TerminalHandle>(null);
+  const { session, start, stop, reset, type, resize } = useSession(terminal);
+  const capacity = useCapacity(session.status);
 
   const sampleIndex = language.samples.findIndex((s) => s.code === code);
-  const isRunning = run.status === "queued" || run.status === "running";
+  const isOpen = ["starting", "waiting", "running"].includes(session.status);
   const isTooLong = code.trim().length > MAX_CODE_LENGTH;
-  const canRun = !isRunning && !isTooLong && code.trim() !== "";
+  const canRun = !isOpen && !isTooLong && code.trim() !== "";
 
   const saveCode = (next: string) => {
     setCode(next);
@@ -97,15 +101,22 @@ export function App() {
             </Button>
           )}
 
-          <Button
-            variant="primary"
-            className="w-full sm:ml-auto sm:w-32"
-            disabled={!canRun}
-            onClick={runCode}
-          >
-            {!isRunning && <PlayIcon />}
-            {isRunning ? "Running..." : "Run"}
-          </Button>
+          {isOpen ? (
+            <Button className="w-full sm:ml-auto sm:w-32" onClick={stop}>
+              <StopIcon />
+              {session.status === "waiting" ? "Leave line" : "Stop"}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              className="w-full sm:ml-auto sm:w-32"
+              disabled={!canRun}
+              onClick={runCode}
+            >
+              <PlayIcon />
+              Run
+            </Button>
+          )}
         </div>
 
         <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-2">
@@ -130,7 +141,13 @@ export function App() {
             />
           </Panel>
 
-          <OutputPanel run={run} />
+          <TerminalPanel
+            terminal={terminal}
+            session={session}
+            capacity={capacity}
+            onType={type}
+            onResize={resize}
+          />
         </div>
       </main>
     </div>

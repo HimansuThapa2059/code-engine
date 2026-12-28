@@ -15,23 +15,25 @@ app:
       cpu: "200m"
       memory: "256Mi"
 
-  limits:
-    maxCodeSize: 50kb
-    execTimeoutMs: 10000
-    podDeadlineBufferSeconds: 5
-    # For each IP address
-    maxRunsPerMinute: 10
-    maxRunsAtOnce: 2
+  # Websites that may connect, separated by commas
+  allowedOrigins: "http://localhost:5173"
 
-  queue:
-    maxSize: 20
-    concurrency: 5
+  places:
+    maxSessions: 5 # programs that run at the same time
+    maxWaiting: 20
+    # For each IP address
+    maxSessionsPerPerson: 2
+    maxStartsPerMinute: 20
+
+  # In seconds
+  time:
+    idle: 120
+    maxSession: 600
+    cpu: 10
+    reconnect: 15
 
   # Pods each worker keeps ready for every language, 0 turns this off
   warmPodsPerLanguage: 1
-
-  cache:
-    ttlSeconds: 900
 
   # Queue dashboard is disabled if password is empty
   admin:

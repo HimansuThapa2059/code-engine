@@ -1,13 +1,10 @@
 import { config } from "../config";
 import { logger } from "../logger";
-import { createRunnerPod, deletePod, MAX_POD_AGE_MS } from "./k8s-runners";
+import { createRunnerPod, deletePod, MAX_WAITING_AGE_MS } from "./k8s-runners";
 import { waitForPodRunning } from "./pod-status";
 import { languages } from "./language";
 
 type WarmPod = { name: Promise<string>; createdAt: number };
-
-// Leaves enough time for a full run before Kubernetes stops the pod
-const MAX_WAITING_MS = MAX_POD_AGE_MS - 5 * 60 * 1000;
 
 const waiting = new Map<string, WarmPod[]>();
 let isClosed = false;
@@ -56,7 +53,7 @@ const discard = (pods: WarmPod[]) =>
 export function refreshWarmPods() {
   for (const language of Object.keys(languages)) {
     const pods = waiting.get(language) ?? [];
-    const isOld = (pod: WarmPod) => Date.now() - pod.createdAt > MAX_WAITING_MS;
+    const isOld = (pod: WarmPod) => Date.now() - pod.createdAt > MAX_WAITING_AGE_MS;
 
     void discard(pods.filter(isOld));
     waiting.set(

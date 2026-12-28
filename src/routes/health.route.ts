@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { isRedisReady } from "../cache/resultCache";
+import { isRedisReady } from "../lib/redis";
 
 export const healthRouter = Router();
 

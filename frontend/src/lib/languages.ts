@@ -21,6 +21,19 @@ export const languages: [Language, ...Language[]] = [
     extension: javascript(),
     samples: [
       {
+        name: "Ask a question",
+        code: `import { createInterface } from "node:readline/promises";
+
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+
+const name = await terminal.question("What is your name? ");
+const year = await terminal.question("Which year were you born? ");
+
+console.log(\`Hello \${name}, you turn \${new Date().getFullYear() - year} this year.\`);
+terminal.close();
+`,
+      },
+      {
         name: "Hello world",
         code: `const names = ["Kathmandu", "Pokhara", "Lalitpur"];
 
@@ -64,6 +77,19 @@ while (true) {
     label: "TypeScript",
     extension: javascript({ typescript: true }),
     samples: [
+      {
+        name: "Ask a question",
+        code: `import { createInterface } from "node:readline/promises";
+
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+
+const name: string = await terminal.question("What is your name? ");
+const year = Number(await terminal.question("Which year were you born? "));
+
+console.log(\`Hello \${name}, you turn \${new Date().getFullYear() - year} this year.\`);
+terminal.close();
+`,
+      },
       {
         name: "Hello world",
         code: `type City = { name: string; country: string };
@@ -114,6 +140,24 @@ while (true) {
     extension: python(),
     samples: [
       {
+        name: "Guessing game",
+        code: `import random
+
+secret = random.randint(1, 100)
+print("I picked a number from 1 to 100.")
+
+while True:
+    guess = int(input("Your guess: "))
+    if guess < secret:
+        print("Higher!")
+    elif guess > secret:
+        print("Lower!")
+    else:
+        print("You found it!")
+        break
+`,
+      },
+      {
         name: "Hello world",
         code: `names = ["Kathmandu", "Pokhara", "Lalitpur"]
 
@@ -154,6 +198,35 @@ while True:
     label: "Go",
     extension: go(),
     samples: [
+      {
+        name: "Guessing game",
+        code: `package main
+
+import (
+	"fmt"
+	"math/rand"
+)
+
+func main() {
+	secret := rand.Intn(100) + 1
+	fmt.Println("I picked a number from 1 to 100.")
+
+	for guess := 0; guess != secret; {
+		fmt.Print("Your guess: ")
+		if _, err := fmt.Scanln(&guess); err != nil {
+			fmt.Println("Please type a number.")
+			continue
+		}
+		if guess < secret {
+			fmt.Println("Higher!")
+		} else if guess > secret {
+			fmt.Println("Lower!")
+		}
+	}
+	fmt.Println("You found it!")
+}
+`,
+      },
       {
         name: "Hello world",
         code: `package main
@@ -227,6 +300,29 @@ func main() {
     extension: cpp(),
     samples: [
       {
+        name: "Add numbers",
+        code: `#include <iostream>
+#include <string>
+
+int main() {
+  double total = 0;
+  std::string line;
+
+  std::cout << "Type numbers to add them up, or \\"exit\\" to stop.\\n";
+
+  while (std::cout << "> " && std::getline(std::cin, line) && line != "exit") {
+    try {
+      total += std::stod(line);
+      std::cout << "Total: " << total << "\\n";
+    } catch (const std::exception&) {
+      std::cout << "That is not a number.\\n";
+    }
+  }
+  std::cout << "Final total: " << total << "\\n";
+}
+`,
+      },
+      {
         name: "Hello world",
         code: `#include <iostream>
 #include <string>
@@ -290,6 +386,28 @@ int main() {
     label: "Java",
     extension: java(),
     samples: [
+      {
+        name: "Guessing game",
+        code: `import java.util.Scanner;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner scanner = new Scanner(System.in);
+    int secret = (int) (Math.random() * 100) + 1;
+    System.out.println("I picked a number from 1 to 100.");
+
+    while (true) {
+      System.out.print("Your guess: ");
+      int guess = scanner.nextInt();
+
+      if (guess == secret) break;
+      System.out.println(guess < secret ? "Higher!" : "Lower!");
+    }
+    System.out.println("You found it!");
+  }
+}
+`,
+      },
       {
         name: "Hello world",
         code: `import java.util.List;

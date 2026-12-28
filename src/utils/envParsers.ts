@@ -19,22 +19,6 @@ export function parseNumber(value: string, name: string): number {
   return num;
 }
 
-export function parsePositiveNumber(value: string, name: string): number {
-  const num = parseNumber(value, name);
-  if (num <= 0) {
-    throw new Error(`${name} must be greater than 0, received: ${value}`);
-  }
-  return num;
-}
-
-export function parseNonNegativeNumber(value: string, name: string): number {
-  const num = parseNumber(value, name);
-  if (num < 0) {
-    throw new Error(`${name} must be 0 or greater, received: ${value}`);
-  }
-  return num;
-}
-
 export function parseEnum<T extends string>(
   value: string,
   name: string,
@@ -49,30 +33,16 @@ export function parseEnum<T extends string>(
   return normalized;
 }
 
-export function parseBoolean(value: string, name: string): boolean {
-  return parseEnum(value, name, ["TRUE", "FALSE"]) === "TRUE";
-}
-
-export function parseSize(value: string, name: string): number {
-  const match = value.toLowerCase().match(/^(\d+)(kb|mb)?$/);
-  if (!match) {
+export function parseInteger(value: string, name: string, min = 1): number {
+  const num = parseNumber(value, name);
+  if (!Number.isInteger(num) || num < min) {
     throw new Error(
-      `Invalid size format for ${name}: ${value}. Use values like 50kb or 1mb`,
+      `${name} must be a whole number of at least ${min}, received: ${value}`,
     );
   }
+  return num;
+}
 
-  const [, num, unit] = match;
-  const size = Number(num);
-
-  if (size <= 0) {
-    throw new Error(`${name} must be greater than 0, received: ${value}`);
-  }
-
-  switch (unit) {
-    case "mb":
-      return size * 1024 * 1024;
-    case "kb":
-    default:
-      return size * 1024;
-  }
+export function parseBoolean(value: string, name: string): boolean {
+  return parseEnum(value, name, ["TRUE", "FALSE"]) === "TRUE";
 }

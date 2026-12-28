@@ -1,5 +1,3 @@
-import { config } from "../config";
-
 export interface LanguageConfig {
   image: string;
   fileName: string;
@@ -53,17 +51,10 @@ export const languages: Record<string, LanguageConfig> = {
 };
 
 export const getLanguage = (language: string): LanguageConfig => {
-  const langConfig = languages[language.toLowerCase()];
+  const langConfig = languages[language];
   if (!langConfig) throw new Error(`Unsupported language: ${language}`);
   return langConfig;
 };
 
 // Longest wait for the network policy before a pod is given up
 export const NETWORK_TIMEOUT_SECONDS = 15;
-
-// Longest a program can take, including the time to compile it
-export const getRunTimeoutMs = (language: string): number =>
-  config.codeExecTimeoutMs +
-  ((getLanguage(language).compileTimeoutSeconds ?? 0) +
-    config.podDeadlineBufferSeconds) *
-    1000;

@@ -1,3 +1,2 @@
+export * from "./capacity.route";
 export * from "./health.route";
-export * from "./run.route";
-export * from "./status.route";

@@ -6,6 +6,7 @@ const proxy = {
   "/api": {
     target: process.env.API_URL ?? "http://localhost:3000",
     changeOrigin: true,
+    ws: true,
     rewrite: (path: string) => path.replace(/^\/api/, ""),
   },
 };

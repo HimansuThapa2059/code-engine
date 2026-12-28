@@ -10,8 +10,10 @@ import {
 } from "./language";
 import { coreV1 } from "./k8s";
 
-// Kubernetes stops a pod at this age, whether it was used or not
-export const MAX_POD_AGE_MS = 15 * 60 * 1000;
+// A pod waits for code for a while, and must then live for a full session
+export const MAX_WAITING_AGE_MS = 10 * 60 * 1000;
+const MAX_POD_AGE_MS =
+  MAX_WAITING_AGE_MS + (config.maxSessionSeconds + 5 * 60) * 1000;
 
 const workerLabel = os
   .hostname()
@@ -20,10 +22,8 @@ const workerLabel = os
   .replace(/^-|-$/g, "");
 
 export const createRunnerPod = async (language: string): Promise<string> => {
-  const langKey = language.toLowerCase();
   const langConfig = getLanguage(language);
 
-  const execTimeoutSeconds = Math.ceil(config.codeExecTimeoutMs / 1000);
   const templatePath = path.resolve(
     __dirname,
     "../../k8s/templates",
@@ -41,10 +41,10 @@ export const createRunnerPod = async (language: string): Promise<string> => {
       : "";
 
   fileContent = fileContent
-    .replace(/\${LANGUAGE}/g, langKey)
+    .replace(/\${LANGUAGE}/g, language)
     .replace(/\${WORKER}/g, workerLabel)
     .replace(/\${IMAGE}/g, langConfig.image)
-    .replace(/\${RUN_TIMEOUT}/g, String(execTimeoutSeconds))
+    .replace(/\${CPU_TIME}/g, String(config.cpuTimeSeconds))
     .replace(/\${MAX_AGE}/g, String(MAX_POD_AGE_MS / 1000))
     .replace(/\${NETWORK_TIMEOUT}/g, String(NETWORK_TIMEOUT_SECONDS))
     .replace(/\${CPU_LIMIT}/g, langConfig.cpuLimit)

@@ -10,46 +10,46 @@
 <rect x="258" y="86" width="170" height="220" rx="12" fill="#fffefb" stroke="#dedcd3" stroke-width="1.5"/>
 <g transform="translate(343.0 150.0)" fill="none" stroke="#2a5fc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 -11C-13 -11 -8 -1 -15 0C-8 1 -13 11 -6 11M6 -11C13 -11 8 -1 15 0C8 1 13 11 6 11"/><path d="M-4 0h.01M0 0h.01M4 0h.01" stroke-width="3"/></g>
 <text x="343.0" y="192.0" font-size="17" font-weight="600" text-anchor="middle" fill="#1f1e1b">API</text>
-<text x="343.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">validates code</text>
-<text x="343.0" y="236.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">finds duplicates</text>
-<text x="343.0" y="256.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">streams output</text>
+<text x="343.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">checks messages</text>
+<text x="343.0" y="236.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">manages the line</text>
+<text x="343.0" y="256.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">keeps connections</text>
 <rect x="910" y="86" width="170" height="220" rx="12" fill="#fffefb" stroke="#dedcd3" stroke-width="1.5"/>
 <g transform="translate(995.0 150.0)" fill="none" stroke="#2a5fc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="-10" y="-10" width="20" height="20" rx="3"/><path d="M-4 -4h8v8h-8zM-5 -10v-5M5 -10v-5M-5 10v5M5 10v5M-10 -5h-5M-10 5h-5M10 -5h5M10 5h5"/></g>
 <text x="995.0" y="192.0" font-size="17" font-weight="600" text-anchor="middle" fill="#1f1e1b">Worker</text>
-<text x="995.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">takes jobs</text>
+<text x="995.0" y="216.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">runs sessions</text>
 <text x="995.0" y="236.0" font-size="13" font-weight="400" text-anchor="middle" fill="#66645c">manages pods</text>
 <rect x="560" y="68" width="220" height="238" rx="12" fill="#fffefb" stroke="#dedcd3" stroke-width="1.5"/>
 <g transform="translate(632 99)" fill="none" stroke="#2a5fc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="0" cy="-9" rx="13" ry="4.5"/><path d="M-13 -9V9C-13 15 13 15 13 9V-9M-13 0C-13 6 13 6 13 0"/></g>
 <text x="660" y="105" font-size="17" font-weight="600" text-anchor="start" fill="#1f1e1b">Redis</text>
 <rect x="576" y="128" width="188" height="48" rx="8" fill="#e8effc" stroke="#e8effc" stroke-width="1.5"/>
-<text x="670" y="149" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Job queue</text>
+<text x="670" y="149" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Waiting line</text>
 <text x="670" y="167" font-size="12.5" font-weight="400" text-anchor="middle" fill="#66645c">BullMQ</text>
 <rect x="576" y="185" width="188" height="48" rx="8" fill="#e8effc" stroke="#e8effc" stroke-width="1.5"/>
-<text x="670" y="206" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Results</text>
-<text x="670" y="224" font-size="12.5" font-weight="400" text-anchor="middle" fill="#66645c">saved output</text>
+<text x="670" y="206" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Input</text>
+<text x="670" y="224" font-size="12.5" font-weight="400" text-anchor="middle" fill="#66645c">what the user types</text>
 <rect x="576" y="242" width="188" height="48" rx="8" fill="#e8effc" stroke="#e8effc" stroke-width="1.5"/>
-<text x="670" y="263" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Pub/sub</text>
-<text x="670" y="281" font-size="12.5" font-weight="400" text-anchor="middle" fill="#66645c">live output</text>
+<text x="670" y="263" font-size="14" font-weight="600" text-anchor="middle" fill="#1f1e1b">Output</text>
+<text x="670" y="281" font-size="12.5" font-weight="400" text-anchor="middle" fill="#66645c">saved and live</text>
 <line x1="164" y1="166" x2="254" y2="166" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
-<text x="191" y="156" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">code</text>
+<text x="191" y="156" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">input</text>
 <line x1="254" y1="226" x2="164" y2="226" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
 <text x="191" y="246" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">output</text>
 <line x1="432" y1="152" x2="572" y2="152" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
 <line x1="768" y1="152" x2="906" y2="152" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
-<text x="494" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">add job</text>
-<text x="845" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">next job</text>
-<line x1="572" y1="209" x2="432" y2="209" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
-<line x1="906" y1="209" x2="768" y2="209" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
-<text x="494" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">saved result</text>
-<text x="845" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">save result</text>
+<text x="494" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">add session</text>
+<text x="845" y="142" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">next session</text>
+<line x1="432" y1="209" x2="572" y2="209" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
+<line x1="768" y1="209" x2="906" y2="209" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
+<text x="494" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">typed text</text>
+<text x="845" y="199" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">typed text</text>
 <line x1="572" y1="266" x2="432" y2="266" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
 <line x1="906" y1="266" x2="768" y2="266" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
-<text x="494" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">live output</text>
-<text x="845" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">publish output</text>
+<text x="494" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">output</text>
+<text x="845" y="256" font-size="13" font-weight="400" text-anchor="middle" fill="#1f1e1b">output</text>
 <rect x="258" y="394" width="822" height="152" rx="12" fill="#fffefb" stroke="#2a5fc9" stroke-width="1.5"/>
 <g transform="translate(292 425)" fill="none" stroke="#2a5fc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -14 13 -7V7L0 14 -13 7V-7zM-13 -7 0 0 13 -7M0 0V14"/></g>
 <text x="316" y="431" font-size="17" font-weight="600" text-anchor="start" fill="#1f1e1b">Runner pod</text>
-<text x="420" y="431" font-size="13.5" font-weight="400" text-anchor="start" fill="#66645c">a new one for every run</text>
+<text x="420" y="431" font-size="13.5" font-weight="400" text-anchor="start" fill="#66645c">a new one for every program</text>
 <rect x="278" y="452" width="122" height="34" rx="8" fill="#e8effc" stroke="#e8effc" stroke-width="1.5"/>
 <text x="339" y="474" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1f1e1b">JavaScript</text>
 <rect x="410" y="452" width="122" height="34" rx="8" fill="#e8effc" stroke="#e8effc" stroke-width="1.5"/>
@@ -71,8 +71,8 @@
 <g transform="translate(810 517)" fill="none" stroke="#b3372f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-6" y="-2" width="12" height="9" rx="2"/><path d="M-3.5 -2V-5C-3.5 -9.5 3.5 -9.5 3.5 -5V-2"/></g>
 <text x="826" y="522" font-size="13.5" font-weight="400" text-anchor="start" fill="#1f1e1b">CPU, memory and time limits</text>
 <line x1="960" y1="310" x2="960" y2="390" stroke="#2a5fc9" stroke-width="2" marker-end="url(#a)"/>
-<text x="948" y="346" font-size="13" font-weight="400" text-anchor="end" fill="#1f1e1b">create,</text>
-<text x="948" y="363" font-size="13" font-weight="400" text-anchor="end" fill="#1f1e1b">delete</text>
+<text x="948" y="346" font-size="13" font-weight="400" text-anchor="end" fill="#1f1e1b">code,</text>
+<text x="948" y="363" font-size="13" font-weight="400" text-anchor="end" fill="#1f1e1b">input</text>
 <line x1="1030" y1="390" x2="1030" y2="310" stroke="#8a877c" stroke-width="2" marker-end="url(#g)" stroke-dasharray="5 4"/>
 <text x="1042" y="355" font-size="13" font-weight="400" text-anchor="start" fill="#1f1e1b">output</text>
 </svg>

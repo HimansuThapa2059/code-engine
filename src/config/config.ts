@@ -4,9 +4,7 @@ import {
   optionalEnv,
   parseBoolean,
   parseEnum,
-  parseNonNegativeNumber,
-  parsePositiveNumber,
-  parseSize,
+  parseInteger,
   requireEnv,
 } from "../utils/envParsers";
 
@@ -20,22 +18,23 @@ export type Config = Readonly<{
   // Server
   port: number;
   logLevel: LogLevel;
+  allowedOrigins: readonly string[];
   trustProxy: boolean;
 
-  // Code limits
-  maxCodeSizeBytes: number;
-  codeExecTimeoutMs: number;
-  podDeadlineBufferSeconds: number;
-  maxRunsPerMinute: number;
-  maxRunsAtOnce: number;
+  // Places
+  maxSessions: number;
+  maxWaiting: number;
+  maxSessionsPerPerson: number;
+  maxStartsPerMinute: number;
 
-  // Queue / Worker
-  maxQueueSize: number;
-  workerConcurrency: number;
+  // Time limits
+  idleTimeoutSeconds: number;
+  maxSessionSeconds: number;
+  cpuTimeSeconds: number;
+  reconnectSeconds: number;
+
+  // Worker
   warmPodsPerLanguage: number;
-
-  // Cache
-  cacheTTLSeconds: number;
 
   // Redis
   redisHost: string;
@@ -48,56 +47,38 @@ export type Config = Readonly<{
   adminPassword: string | undefined;
 }>;
 
+const integer = (name: string, fallback: string, min?: number) =>
+  parseInteger(requireEnv(name, fallback), name, min);
+
 export const config: Config = Object.freeze({
   // Server
-  port: parsePositiveNumber(requireEnv("PORT", "3000"), "PORT"),
+  port: integer("PORT", "3000", 0),
   logLevel: parseLogLevel(requireEnv("LOG_LEVEL", "INFO")),
+  allowedOrigins: requireEnv("ALLOWED_ORIGINS", "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim()),
   trustProxy: parseBoolean(requireEnv("TRUST_PROXY", "false"), "TRUST_PROXY"),
 
-  // Code limits
-  maxCodeSizeBytes: parseSize(requireEnv("MAX_CODE_SIZE", "50kb"), "MAX_CODE_SIZE"),
-  codeExecTimeoutMs: parsePositiveNumber(
-    requireEnv("CODE_EXEC_TIMEOUT_MS", "10000"),
-    "CODE_EXEC_TIMEOUT_MS"
-  ),
-  podDeadlineBufferSeconds: parseNonNegativeNumber(
-    requireEnv("POD_DEADLINE_BUFFER_SECONDS", "5"),
-    "POD_DEADLINE_BUFFER_SECONDS"
-  ),
-  maxRunsPerMinute: parsePositiveNumber(
-    requireEnv("MAX_RUNS_PER_MINUTE", "10"),
-    "MAX_RUNS_PER_MINUTE"
-  ),
-  maxRunsAtOnce: parsePositiveNumber(
-    requireEnv("MAX_RUNS_AT_ONCE", "2"),
-    "MAX_RUNS_AT_ONCE"
-  ),
+  // Places
+  maxSessions: integer("MAX_SESSIONS", "5"),
+  maxWaiting: integer("MAX_WAITING", "20", 0),
+  maxSessionsPerPerson: integer("MAX_SESSIONS_PER_PERSON", "2"),
+  maxStartsPerMinute: integer("MAX_STARTS_PER_MINUTE", "20"),
 
-  // Queue / Worker
-  maxQueueSize: parsePositiveNumber(
-    requireEnv("MAX_QUEUE_SIZE", "20"),
-    "MAX_QUEUE_SIZE"
-  ),
-  workerConcurrency: parsePositiveNumber(
-    requireEnv("WORKER_CONCURRENCY", "5"),
-    "WORKER_CONCURRENCY"
-  ),
-  warmPodsPerLanguage: parseNonNegativeNumber(
-    requireEnv("WARM_PODS_PER_LANGUAGE", "1"),
-    "WARM_PODS_PER_LANGUAGE"
-  ),
+  // Time limits
+  idleTimeoutSeconds: integer("IDLE_TIMEOUT_SECONDS", "120"),
+  maxSessionSeconds: integer("MAX_SESSION_SECONDS", "600"),
+  cpuTimeSeconds: integer("CPU_TIME_SECONDS", "10"),
+  reconnectSeconds: integer("RECONNECT_SECONDS", "15", 3),
 
-  // Cache
-  cacheTTLSeconds: parsePositiveNumber(
-    requireEnv("CACHE_TTL_SECONDS", "900"),
-    "CACHE_TTL_SECONDS"
-  ),
+  // Worker
+  warmPodsPerLanguage: integer("WARM_PODS_PER_LANGUAGE", "1", 0),
 
   // Redis
   redisHost: requireEnv("REDIS_HOST", "localhost"),
-  redisPort: parsePositiveNumber(requireEnv("REDIS_PORT", "6379"), "REDIS_PORT"),
+  redisPort: integer("REDIS_PORT", "6379"),
   redisPassword: optionalEnv("REDIS_PASSWORD"),
-  redisDB: parseNonNegativeNumber(requireEnv("REDIS_DB", "0"), "REDIS_DB"),
+  redisDB: integer("REDIS_DB", "0", 0),
 
   // Admin
   adminUsername: requireEnv("ADMIN_USERNAME", "admin"),

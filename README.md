@@ -1,32 +1,36 @@
 <div align="center">
 
-# Code Engine
+# Code Engine Interactive
 
-**Run untrusted code in isolated Kubernetes pods, with live output.**
+**Run untrusted code in a live terminal, inside isolated Kubernetes pods.**
 
-[![CI](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml)
+[![CI](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml/badge.svg?branch=interactive)](https://github.com/HimansuThapa2059/code-engine/actions/workflows/ci.yml?query=branch%3Ainteractive)
 
 </div>
 
-Send code in one of six languages. Code Engine puts it in a queue, runs it in its own locked-down pod, streams the output while it runs, and saves the result.
+Write code in one of six languages and run it in its own locked-down pod. The program keeps running while you type, so it can ask questions, wait for answers and show menus, like in a terminal on your own computer.
 
-I built it to learn how code execution platforms work behind the scenes: job queues, isolation, live streaming and failure handling.
+This is one of two versions of Code Engine:
+
+| Branch                                                                  | Best for                                                         |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `interactive` (this one)                                                | Programs that need input. Every run is live, nothing is cached.  |
+| [`main`](https://github.com/HimansuThapa2059/code-engine/tree/main)     | Programs without input. A simple HTTP API with saved results.    |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/web-editor-dark.png">
-  <img src="docs/web-editor-light.png" alt="Web editor running a Java program">
+  <img src="docs/web-editor-light.png" alt="Web editor running a C++ program that asks for numbers">
 </picture>
 
 ## Features
 
-- **Isolated runs**: every run gets a new pod with no network, no root access and strict limits
-- **Fast start**: pods wait for code, so a small program can finish in under half a second
-- **Live output**: output is streamed line by line, and can be replayed if you connect late
-- **No repeated work**: the same code is not run twice while its result is saved
-- **Clear results**: success, error, timeout and out of memory are reported separately
-- **Overload protection**: when the queue is full, the API says so and tells the client when to retry
-- **Fair use**: each IP address can run 10 programs per minute, and 2 at the same time
-- **Web editor**: a small React app to write and run code in the browser
+- **Live input**: a real terminal, with colors, arrow keys, Ctrl+C and Ctrl+D
+- **Isolated programs**: every program gets a new pod with no network, no root access and strict limits
+- **Fast start**: pods wait for code, so a small program can start in a fraction of a second
+- **Waiting line**: when all places are taken, people wait in order and see their number
+- **Nothing left behind**: programs stop when nobody types, when the page is closed, or when they run too long
+- **Survives a refresh**: reload the page and the program is still there, with all its output
+- **Fair use**: each IP address can have 2 programs open
 
 ## How it works
 
@@ -35,10 +39,10 @@ I built it to learn how code execution platforms work behind the scenes: job que
   <img src="docs/system-overview-light.svg" alt="Code Engine system overview">
 </picture>
 
-The API and the worker never talk to each other directly. Everything goes through Redis, so each one can be restarted or scaled on its own.
+The API holds the connections and the worker holds the programs. They never talk to each other directly, everything goes through Redis.
 
 <details>
-<summary><b>See every step of a request</b></summary>
+<summary><b>See every step of a session</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -49,38 +53,33 @@ sequenceDiagram
     participant Worker
     participant Pod as Runner pod
 
-    Client->>API: POST /run (language, code)
-    API->>API: Validate and create SHA-256 hash
-    API->>Redis: Look for this hash
+    Client->>API: Open a WebSocket, send start (language, code)
+    API->>API: Check the origin, the message and the limits
 
-    alt Already finished
-        Redis-->>API: Saved result
-        API-->>Client: 200 with the result (cached: true)
-    else Already queued or running
-        Redis-->>API: Current status
-        API-->>Client: 202 with the same jobId
-    else Queue is full
-        API-->>Client: 503 QUEUE_FULL with Retry-After
-    else New code
-        API->>Redis: Save as queued and add the job
-        API-->>Client: 202 with jobId
-        Client->>API: GET /status/:jobId?stream=true
-        API->>Redis: Subscribe, then read the saved output
-        Redis->>Worker: Next job
-        Worker->>Pod: Send the code to a waiting pod
+    alt No places and the line is full
+        API-->>Client: error SERVER_BUSY
+    else
+        API->>Redis: Add the session to the line
+        API-->>Client: created (sessionId)
 
-        loop While the code runs
-            Pod-->>Worker: Output
-            Worker->>Redis: Save output and send a signal
-            Redis-->>API: New output
-            API-->>Client: NDJSON packet
+        loop While all places are taken
+            API-->>Client: waiting (position)
         end
 
-        Pod-->>Worker: Exit code
-        Worker->>Redis: Save the result and send a signal
-        Note over Worker,Redis: success, error or timeout
-        Redis-->>API: Final status
-        API-->>Client: Final packet, stream closes
+        Redis->>Worker: Next session
+        Worker->>Pod: Send the code to a waiting pod
+        Worker-->>Client: running
+
+        loop Until the program ends
+            Pod-->>Worker: Output
+            Worker->>Redis: Save it and send a signal
+            API-->>Client: output
+            Client->>API: input
+            API->>Redis: Save it and send a signal
+            Worker->>Pod: Type it into the terminal
+        end
+
+        Worker-->>Client: exit (why it ended)
         Worker->>Pod: Delete the pod
     end
 ```
@@ -92,7 +91,7 @@ sequenceDiagram
 You need [Docker](https://docs.docker.com/get-docker/) and [Devbox](https://www.jetify.com/devbox). Devbox installs the other tools, such as Node.js, kind, kubectl, Helm and Task.
 
 ```sh
-git clone https://github.com/HimansuThapa2059/code-engine
+git clone --branch interactive https://github.com/HimansuThapa2059/code-engine
 cd code-engine
 devbox shell
 
@@ -124,115 +123,96 @@ To remove everything, run `task cluster:destroy`.
 | C++        | `cpp`        | C++20      | 1   | 512 MB |
 | Java       | `java`       | 25         | 1   | 512 MB |
 
-- Programs can run for 10 seconds. Go, C++ and Java get up to 10 more seconds to compile.
+- Programs can use 10 seconds of CPU time. Waiting for input doesn't count.
+- Go, C++ and Java get up to 10 seconds to compile.
 - TypeScript types are removed, not checked.
 - The main Java class must be named `Main`.
 
+## Limits
+
+Everything can be changed in `.env`, or in `deploy/values.yaml` for the cluster:
+
+| Setting                   | Default | Meaning                                                 |
+| ------------------------- | ------- | ------------------------------------------------------- |
+| `MAX_SESSIONS`            | 5       | Programs running at the same time                       |
+| `MAX_WAITING`             | 20      | People who can wait in line                             |
+| `MAX_SESSIONS_PER_PERSON` | 2       | Programs for each IP address, running or waiting        |
+| `MAX_STARTS_PER_MINUTE`   | 20      | Starts for each IP address                              |
+| `IDLE_TIMEOUT_SECONDS`    | 120     | Stops a program when nothing is typed                   |
+| `MAX_SESSION_SECONDS`     | 600     | Stops a program even if someone is typing               |
+| `CPU_TIME_SECONDS`        | 10      | Work a program can do                                   |
+| `RECONNECT_SECONDS`       | 15      | How long a program is kept after the page is closed     |
+
+A program can also print at most 1 MB.
+
 ## API
 
-### Run code
+Everything about a program happens over one WebSocket at `/sessions`. Each message is a JSON object.
+
+**The client sends**
+
+| Message                                                                          | When                                               |
+| -------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `{"type": "start", "language": "python", "code": "...", "cols": 80, "rows": 24}` | First, to run a program                            |
+| `{"type": "resume", "sessionId": "...", "from": 0}`                              | First, to continue after a lost connection         |
+| `{"type": "input", "data": "Asha\r"}`                                            | The user types, `\r` is the Enter key              |
+| `{"type": "resize", "cols": 100, "rows": 30}`                                    | The terminal changes size                          |
+| `{"type": "stop"}`                                                               | To stop the program or leave the line              |
+
+**The server sends**
+
+| Message                                                                  | Meaning                                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `{"type": "created", "sessionId": "..."}`                                | The session exists. Keep the ID secret, it gives access |
+| `{"type": "waiting", "position": 3}`                                     | The place in line                                       |
+| `{"type": "running"}`                                                    | The program has started                                 |
+| `{"type": "output", "data": "Name: "}`                                   | New output                                              |
+| `{"type": "idle", "secondsLeft": 30}`                                    | The program stops soon, unless something is typed       |
+| `{"type": "active"}`                                                     | Something was typed, so it won't stop                   |
+| `{"type": "exit", "status": "success", "exitCode": 0, ...}`              | The program ended                                       |
+| `{"type": "error", "code": "SERVER_BUSY", "message": "..."}`             | The session could not start                             |
+
+Messages from `running` to `exit` also have a `seq` number. To continue after a lost connection, send the last one as `from`.
+
+- **`exit` codes:** `RUNTIME_ERROR`, `TIMEOUT`, `OUT_OF_MEMORY`, `OUTPUT_LIMIT`, `IDLE`, `SESSION_LIMIT`, `STOPPED`, `SESSION_LOST`, `INTERNAL_ERROR`
+- **`error` codes:** `SERVER_BUSY`, `TOO_MANY_SESSIONS`, `TOO_MANY_REQUESTS`, `SESSION_NOT_FOUND`, `INVALID_MESSAGE`, `INTERNAL_ERROR`
+
+To see how busy the server is:
 
 ```sh
-curl -X POST http://localhost:3000/run \
-  -H "Content-Type: application/json" \
-  -d '{"language": "python", "code": "print(\"Hello\")"}'
+curl http://localhost:3000/capacity
 ```
 
 ```json
 {
   "success": true,
   "data": {
-    "jobId": "a1b2c3d4...",
-    "status": "queued",
-    "result": "",
-    "error": null,
-    "exitCode": null,
-    "cached": false
+    "running": 5,
+    "maxRunning": 5,
+    "waiting": 2,
+    "maxWaiting": 20,
+    "idleTimeoutSeconds": 120
   }
 }
 ```
-
-`cached` is `true` when the result comes from an earlier run.
-
-### Get the result
-
-```sh
-curl http://localhost:3000/status/<jobId>
-```
-
-`status` is `queued`, `running`, `success`, `error` or `timeout`. If the code fails, `error.code` is `RUNTIME_ERROR`, `TIMEOUT`, `OUT_OF_MEMORY` or `INTERNAL_ERROR`.
-
-### Stream the output
-
-```sh
-curl -N "http://localhost:3000/status/<jobId>?stream=true"
-```
-
-Each line is one JSON object:
-
-```json
-{"type":"stdout","text":"Hello\n","jobId":"a1b2c3d4..."}
-{"type":"status","status":"success","jobId":"a1b2c3d4...","error":null,"exitCode":0}
-```
-
-If the run has already finished, the status comes first, followed by the saved output.
-
-### Errors
-
-Failed requests always have the same format:
-
-```json
-{
-  "success": false,
-  "error": {
-    "code": "QUEUE_FULL",
-    "message": "The queue is full. Try again in 5 seconds."
-  }
-}
-```
-
-| Status | Code                                             |
-| ------ | ------------------------------------------------ |
-| 400    | `INVALID_REQUEST`, `INVALID_JSON`                |
-| 401    | `UNAUTHORIZED`                                   |
-| 404    | `JOB_NOT_FOUND`, `ROUTE_NOT_FOUND`               |
-| 413    | `REQUEST_TOO_LARGE`                              |
-| 415    | `INVALID_REQUEST`, for an unsupported encoding   |
-| 429    | `TOO_MANY_REQUESTS`, with a `Retry-After` header |
-| 429    | `TOO_MANY_RUNNING`                               |
-| 500    | `INTERNAL_ERROR`                                 |
-| 503    | `QUEUE_FULL`, with a `Retry-After` header        |
 
 ## Design decisions
 
-**Why a queue?** Running code takes seconds, and many requests can arrive at once. The API only adds a job and answers right away, and workers take jobs at their own speed.
+**Why WebSockets?** Typing and output go both ways at the same time, and a WebSocket is one connection for both.
 
-**Why one pod per run?** Nothing is shared between two runs, so one program can't read or break another. Starting a pod takes about 5 seconds, so pods are started before they are needed.
+**Why a real terminal in the pod?** Many programs only show a question right away when they are connected to a terminal. It also makes colors and Ctrl+C work.
 
-**How do runs start fast?** Each worker keeps one pod per language ready, with its network already blocked. A run takes a waiting pod, and the worker starts the next one in the background. If no pod is ready, the run waits for a new one. The cost is memory, because the pods wait even when nobody runs code. `WARM_PODS_PER_LANGUAGE` changes how many are kept.
+**Why no cache?** The output depends on what the user types, so an old result would be wrong.
 
-**Why use a hash as the job ID?** The ID is the SHA-256 hash of the language and the code. The same code always gets the same ID, which makes it easy to find a saved result or a run that is already in progress.
+**Why count CPU time and not normal time?** A program that waits for an answer does no work, and shouldn't be stopped for it. An endless loop is still stopped after 10 seconds.
 
-**Why save output and publish it?** Redis pub/sub is fast, but it forgets messages. The worker also saves the output, so a client that connects late can still see what was printed before.
+**What if someone closes the page?** The API renews a key in Redis while the page is open. When it runs out after 15 seconds, the program stops or the place in line is given up. This also works if the API itself crashes.
 
-**What if a live message is lost?** Redis pub/sub only signals that something new was saved. The output is always read from Redis, starting where the client stopped, so nothing is skipped or sent twice. The API also checks every 2 seconds in case a signal never arrives.
+**What if a message is lost?** Redis pub/sub only signals that something new was saved. Input and output are always read from Redis, so nothing is skipped or shown twice.
 
-**What if a worker crashes?** BullMQ notices that the job is no longer being worked on and gives it to another worker. The new worker clears the old output, then runs the code again in a new pod. After a second crash, the job fails with `INTERNAL_ERROR`.
+**What if a worker crashes?** The program was in the middle of a conversation, so it can't be started again by another worker. The user is told that it was lost.
 
-## Speed
-
-Time from sending a small program to getting its result, measured on a local kind cluster:
-
-| Language   | New pod for every run | Waiting pod |
-| ---------- | --------------------- | ----------- |
-| Python     | about 6 s             | 0.1 s       |
-| JavaScript | about 6 s             | 0.1 s       |
-| TypeScript | about 6 s             | 0.3 s       |
-| Go         | about 6 s             | 0.4 s       |
-| C++        | about 6 s             | 0.5 s       |
-| Java       | about 6 s             | 0.7 s       |
-
-Go, C++ and Java include the time to compile. If no pod is waiting, a run takes about 5 seconds.
+**How do programs start fast?** Starting a pod takes about 5 seconds, so each worker keeps one pod per language ready. `WARM_PODS_PER_LANGUAGE` changes how many are kept.
 
 ## Security
 
@@ -244,8 +224,10 @@ Running code from strangers is the main risk, so each runner pod is limited in s
 | Taking over the container            | No root, no extra Linux capabilities, read-only file system                              |
 | Attacking the system kernel          | The default seccomp profile filters system calls                                         |
 | Using the Kubernetes API             | No credentials in the pod, and only the worker can manage pods                           |
-| Using all the resources              | Limits on CPU, memory, disk, processes and time                                          |
-| Filling the queue                    | Each IP address can only run a few programs per minute, and at the same time             |
+| Using all the resources              | Limits on CPU, memory, disk, processes, output and time                                     |
+| Taking all the places                | Each IP address can have a few programs open, and idle programs are stopped               |
+| Using it from another website        | Only allowed origins can connect                                                         |
+| Joining someone else's program       | Session IDs are random and can't be guessed                                              |
 
 **Known limits**
 
@@ -273,8 +255,9 @@ npm run dev
 npm run dev:worker
 ```
 
-- **Tests:** `npm test` runs the tests against the running API, worker and cluster. It clears the Redis database.
+- **Tests:** `npm test` starts its own API and uses the running worker and cluster, so nobody else should use them at that moment.
 - **Behind a proxy:** set `TRUST_PROXY=true`, otherwise everyone shares the same limits. Keep it off without a proxy, because clients could fake their address.
+- **Another address for the web editor:** add it to `ALLOWED_ORIGINS`.
 - **Queue dashboard:** set `ADMIN_PASSWORD` in `.env`, then open `/admin/queues`.
 - **Deploy your changes to the cluster:** run `task app:refresh`.
 
@@ -288,7 +271,7 @@ npm run dev:worker
 
 ## Built with
 
-Node.js, TypeScript, Express, BullMQ, Redis, Kubernetes, Helm, Docker, React and Tailwind CSS.
+Node.js, TypeScript, Express, WebSockets, BullMQ, Redis, Kubernetes, Helm, Docker, React, xterm.js and Tailwind CSS.
 
 ## Contributing
 

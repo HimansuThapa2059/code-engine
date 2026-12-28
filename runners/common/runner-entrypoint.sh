@@ -2,15 +2,8 @@
 
 set -eu
 
-CODE_DIR="${CODE_DIR:-/tmp}"
-CODE_FILE_NAME="${CODE_FILE_NAME:-code.txt}"
-CODE_PATH="${CODE_DIR}/${CODE_FILE_NAME}"
-RUN_TIMEOUT_SECONDS="${RUN_TIMEOUT_SECONDS:-10}"
-
-mkdir -p "$CODE_DIR"
-
-# The code arrives on stdin as one line of base64
-head -n 1 | base64 -d > "$CODE_PATH"
+CODE_PATH="${CODE_DIR:-/tmp}/${CODE_FILE_NAME:-code.txt}"
+CPU_TIME_SECONDS="${CPU_TIME_SECONDS:-10}"
 
 # The worker reads this file to know why the program stopped
 report() {
@@ -23,25 +16,51 @@ count_oom_kills() {
     2>/dev/null | awk '$1 == "oom_kill" { print $2; exit }'
 }
 
-# Usage: limit <seconds> <command>
-limit() {
-  seconds="$1"
-  shift
-  started=$(date +%s)
-  code=0
-  timeout -k 1s "${seconds}s" "$@" || code=$?
-
-  if [ "$code" -ne 0 ] && [ $(($(date +%s) - started)) -ge "$seconds" ]; then
-    case "$code" in
-      124 | 137 | 143) report TIMEOUT ;;
-    esac
-  fi
-
-  if [ "$code" -ne 0 ] && [ "$(count_oom_kills)" -gt 0 ] 2>/dev/null; then
+check_memory() {
+  if [ "$(count_oom_kills)" -gt 0 ] 2>/dev/null; then
     report OUT_OF_MEMORY
   fi
+}
 
-  [ "$code" -eq 0 ] || exit "$code"
+# Saves the seconds of CPU time used by the programs that have finished.
+# "times" only knows them in this shell, so it can't be used inside $( ).
+measure_cpu_time() {
+  times > /tmp/.times
+  cpu_time=$(awk 'NR == 2 { split($1, u, /[ms]/); split($2, s, /[ms]/)
+    print int((u[1] + s[1]) * 60 + u[2] + s[2] + 0.2) }' /tmp/.times)
+}
+
+compile() {
+  started=$(date +%s)
+  code=0
+  timeout -k 1s "${COMPILE_TIMEOUT_SECONDS}s" "$@" || code=$?
+  [ "$code" -ne 0 ] || return 0
+
+  if [ $(($(date +%s) - started)) -ge "$COMPILE_TIMEOUT_SECONDS" ]; then
+    report COMPILE_TIMEOUT
+  fi
+  check_memory
+  exit "$code"
+}
+
+# The limit counts the work of the CPU, so waiting for input is free
+execute() {
+  measure_cpu_time
+  before=$cpu_time
+  code=0
+  (
+    ulimit -t "$CPU_TIME_SECONDS"
+    exec "$@"
+  ) || code=$?
+  [ "$code" -ne 0 ] || exit 0
+
+  measure_cpu_time
+  if [ "$code" -eq 137 ] &&
+    [ $((cpu_time - before)) -ge "$CPU_TIME_SECONDS" ]; then
+    report TIMEOUT
+  fi
+  check_memory
+  exit "$code"
 }
 
 if ! command -v run >/dev/null 2>&1; then
@@ -49,7 +68,10 @@ if ! command -v run >/dev/null 2>&1; then
   exit 1
 fi
 
-# A process left behind would keep the output open
+# Ctrl+C stops the program, but this script still has to finish
+trap : INT
+
+# A process left behind would keep the terminal open
 trap 'kill -9 -1 2>/dev/null || true' EXIT
 
-run < /dev/null 2>&1
+run

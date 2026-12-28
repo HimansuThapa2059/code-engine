@@ -1,4 +1,3 @@
-import { Request } from "express";
 import { isIPv6 } from "net";
 
 // One person usually has a whole /64 network of IPv6 addresses, so those
@@ -17,7 +16,3 @@ export function getNetwork(ip: string): string {
     .map((part) => parseInt(part, 16).toString(16))
     .join(":");
 }
-
-// There are no accounts, so clients are told apart by their address
-export const getClient = (req: Request): string =>
-  getNetwork(req.ip ?? "unknown");

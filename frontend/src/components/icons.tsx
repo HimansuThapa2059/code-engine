@@ -32,6 +32,12 @@ export const PlayIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const StopIcon = (props: IconProps) => (
+  <Icon {...props} fill="currentColor">
+    <path d="M7 7h10v10H7z" />
+  </Icon>
+);
+
 export const SunIcon = (props: IconProps) => (
   <Icon {...props}>
     <circle cx="12" cy="12" r="4" />

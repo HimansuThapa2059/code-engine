@@ -2,7 +2,8 @@ import { useTheme } from "../lib/useTheme";
 import { Button } from "./Button";
 import { MoonIcon, SunIcon } from "./icons";
 
-const REPO_URL = "https://github.com/HimansuThapa2059/code-engine";
+const REPO_URL =
+  "https://github.com/HimansuThapa2059/code-engine/tree/interactive";
 
 export function Header() {
   const { theme, toggleTheme } = useTheme();
@@ -13,7 +14,8 @@ export function Header() {
       <div className="flex items-center gap-3">
         <img src="/favicon.svg" alt="" className="size-8" />
         <h1 className="font-serif text-2xl font-semibold tracking-tight">
-          Code Engine
+          Code Engine{" "}
+          <span className="font-normal text-muted">Interactive</span>
         </h1>
       </div>
       <nav className="-mr-3 flex items-center gap-1">

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, interactive]
   pull_request:
   workflow_dispatch:
 
@@ -99,14 +99,15 @@ jobs:
         env:
           FILE: ${{ matrix.file }}
         run: |
-          output=$(base64 --wrap 0 "runners/tests/$FILE" | docker run --rm --interactive --init \
+          output=$(docker run --rm --init \
             --network none \
             --read-only \
             --tmpfs /tmp:exec,mode=1777 \
             --user 1000:3000 \
+            --volume "$PWD/runners/tests:/code:ro" \
+            --env CODE_DIR=/code \
             --env CODE_FILE_NAME="$FILE" \
             --env COMPILE_TIMEOUT_SECONDS=30 \
-            --env RUN_TIMEOUT_SECONDS=10 \
             "$IMAGE")
           echo "$output"
           test "$output" = "hello"

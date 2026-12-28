@@ -9,6 +9,8 @@ export type ApiErrorCode =
   | "ROUTE_NOT_FOUND"
   | "JOB_NOT_FOUND"
   | "QUEUE_FULL"
+  | "TOO_MANY_REQUESTS"
+  | "TOO_MANY_RUNNING"
   | "INTERNAL_ERROR";
 
 export interface JobResponse {

@@ -14,6 +14,9 @@ import { runQueue } from "./queues/run.queue";
 
 export const app = express();
 
+// Behind a proxy, the client address is in the X-Forwarded-For header
+app.set("trust proxy", config.trustProxy ? 1 : false);
+
 app.use(cors({ exposedHeaders: ["Retry-After"] }));
 app.use(express.json({ limit: config.maxCodeSizeBytes }));
 

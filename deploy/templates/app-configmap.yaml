@@ -9,6 +9,9 @@ data:
   MAX_CODE_SIZE: {{ .Values.app.limits.maxCodeSize | quote }}
   CODE_EXEC_TIMEOUT_MS: {{ .Values.app.limits.execTimeoutMs | quote }}
   POD_DEADLINE_BUFFER_SECONDS: {{ .Values.app.limits.podDeadlineBufferSeconds | quote }}
+  MAX_RUNS_PER_MINUTE: {{ .Values.app.limits.maxRunsPerMinute | quote }}
+  MAX_RUNS_AT_ONCE: {{ .Values.app.limits.maxRunsAtOnce | quote }}
+  TRUST_PROXY: {{ .Values.app.trustProxy | quote }}
   MAX_QUEUE_SIZE: {{ .Values.app.queue.maxSize | quote }}
   WORKER_CONCURRENCY: {{ .Values.app.queue.concurrency | quote }}
   WARM_PODS_PER_LANGUAGE: {{ .Values.app.warmPodsPerLanguage | quote }}

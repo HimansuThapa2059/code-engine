@@ -1,6 +1,6 @@
 import { runQueue } from "../queues/run.queue";
 import { redis, resultCache } from "../cache/resultCache";
-import { QueueFullError } from "../utils/errors";
+import { QueueFullError, TooManyRunningError } from "../utils/errors";
 import { sleep } from "../utils/sleep";
 import { hashCode } from "../utils/createHash";
 import { config } from "../config";
@@ -19,6 +19,7 @@ const queuedJob: CachedResult = {
 export type RunServiceProps = {
   language: string;
   code: string;
+  client: string; // the network address, because there are no accounts
 };
 
 export type RunServiceResult = JobResponse & { cached: boolean };
@@ -47,6 +48,7 @@ const toResult = (hash: string, job: CachedResult): RunServiceResult => ({
 export async function runService({
   language,
   code,
+  client,
 }: RunServiceProps): Promise<RunServiceResult> {
   const hash = hashCode(language, code);
   const lockKey = `lock:run:${hash}`;
@@ -66,7 +68,7 @@ export async function runService({
     const latest = await findReusableResult(hash);
     if (latest) return toResult(hash, latest);
 
-    return await inOrder(() => queueJob(hash, language, code));
+    return await inOrder(() => queueJob(hash, { language, code, client }));
   } finally {
     await redis.del(lockKey);
   }
@@ -83,11 +85,15 @@ function inOrder<T>(addJob: () => Promise<T>): Promise<T> {
 
 async function queueJob(
   hash: string,
-  language: string,
-  code: string,
+  { language, code, client }: RunServiceProps,
 ): Promise<RunServiceResult> {
-  const queueSize = await runQueue.getJobCountByTypes("waiting", "active");
-  if (queueSize >= config.maxQueueSize) {
+  const jobs = await runQueue.getJobs(["waiting", "active"]);
+
+  const own = jobs.filter((job) => job?.data.client === client);
+  if (own.length >= config.maxRunsAtOnce) {
+    throw new TooManyRunningError(config.maxRunsAtOnce);
+  }
+  if (jobs.length >= config.maxQueueSize) {
     throw new QueueFullError(RETRY_AFTER_SECONDS);
   }
 
@@ -98,7 +104,7 @@ async function queueJob(
 
     await runQueue.add(
       "run",
-      { language, code, hash },
+      { language, code, hash, client },
       {
         jobId: hash,
         removeOnComplete: true,

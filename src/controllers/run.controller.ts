@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { sendSuccess } from "../types/api";
 import { runBodySchema } from "../schemas/body.schema";
 import { runService } from "../services/run.service";
+import { getClient } from "../utils/client";
 import { ValidationError } from "../utils/errors";
 import z from "zod";
 
@@ -20,7 +21,10 @@ export const runController = async (
       );
     }
 
-    const job = await runService(parsed.data);
+    const job = await runService({
+      ...parsed.data,
+      client: getClient(req),
+    });
 
     sendSuccess(res, job, job.cached ? 200 : 202);
   } catch (err) {

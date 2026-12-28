@@ -30,12 +30,45 @@ export class ValidationError extends AppError {
   }
 }
 
-export class QueueFullError extends AppError {
-  constructor(readonly retryAfterSeconds: number) {
+// Tells the client when to try again
+export class RetryLaterError extends AppError {
+  constructor(
+    status: number,
+    code: ApiErrorCode,
+    message: string,
+    readonly retryAfterSeconds: number,
+  ) {
     super(
-      503,
-      "QUEUE_FULL",
-      `The queue is full. Try again in ${retryAfterSeconds} seconds.`,
+      status,
+      code,
+      `${message} Try again in ${retryAfterSeconds} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`,
+    );
+  }
+}
+
+export class QueueFullError extends RetryLaterError {
+  constructor(retryAfterSeconds: number) {
+    super(503, "QUEUE_FULL", "The queue is full.", retryAfterSeconds);
+  }
+}
+
+export class RateLimitError extends RetryLaterError {
+  constructor(retryAfterSeconds: number) {
+    super(
+      429,
+      "TOO_MANY_REQUESTS",
+      "You ran too many programs.",
+      retryAfterSeconds,
+    );
+  }
+}
+
+export class TooManyRunningError extends AppError {
+  constructor(limit: number) {
+    super(
+      429,
+      "TOO_MANY_RUNNING",
+      `You can run ${limit} ${limit === 1 ? "program" : "programs"} at the same time. Wait for one to finish.`,
     );
   }
 }

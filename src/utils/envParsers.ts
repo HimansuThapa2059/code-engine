@@ -49,6 +49,10 @@ export function parseEnum<T extends string>(
   return normalized;
 }
 
+export function parseBoolean(value: string, name: string): boolean {
+  return parseEnum(value, name, ["TRUE", "FALSE"]) === "TRUE";
+}
+
 export function parseSize(value: string, name: string): number {
   const match = value.toLowerCase().match(/^(\d+)(kb|mb)?$/);
   if (!match) {

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { runJob } from "./apiClient";
 import { closeRedis, flushRedis } from "./redisClient";
 import { waitForJob } from "./waitForJob";
@@ -30,4 +31,36 @@ describe("Parallel deduplication", () => {
 
     expect(new Set(jobIds).size).toBe(1);
   });
+
+  it("starts only one pod", async () => {
+    const payload = {
+      language: "javascript",
+      code: "setTimeout(() => console.log('once'), 3000)",
+    };
+    const jobs = await Promise.all(
+      Array.from({ length: 10 }, () => runJob(payload)),
+    );
+    const { jobId } = jobs[0];
+
+    const pods = new Set<string>();
+    const countPods = setInterval(() => {
+      execFileSync("kubectl", [
+        "get",
+        "pods",
+        "--namespace=code-engine",
+        `--selector=job=${jobId.slice(0, 63)}`,
+        "--output=name",
+      ])
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .forEach((pod) => pods.add(pod));
+    }, 500);
+
+    const result = await waitForJob(jobId).finally(() =>
+      clearInterval(countPods),
+    );
+    expect(result.result).toBe("once\n");
+    expect(pods.size).toBe(1);
+  }, 45000);
 });

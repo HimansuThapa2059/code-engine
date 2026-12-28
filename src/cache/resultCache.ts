@@ -1,7 +1,6 @@
 import Redis from "ioredis";
-import { CachedResult } from "../types/types";
+import { CachedResult, JobStatus } from "../types/types";
 import { config } from "../config";
-import { StreamPacket } from "../types/api";
 
 const createRedisClient = () =>
   new Redis({
@@ -16,10 +15,10 @@ export const redis = createRedisClient();
 const pub = createRedisClient();
 const sub = createRedisClient();
 
-const listeners = new Map<string, Set<(msg: string) => void>>();
+const listeners = new Map<string, Set<() => void>>();
 
-sub.on("message", (channel: string, message: string) => {
-  listeners.get(channel)?.forEach((callback) => callback(message));
+sub.on("message", (channel: string) => {
+  listeners.get(channel)?.forEach((callback) => callback());
 });
 
 export const isRedisReady = (): Promise<boolean> =>
@@ -31,23 +30,49 @@ export const isRedisReady = (): Promise<boolean> =>
     new Promise<boolean>((resolve) => setTimeout(resolve, 500, false)),
   ]);
 
+const isRunning = (status: JobStatus) =>
+  status === "queued" || status === "running";
+
+export type JobUpdate = Omit<CachedResult, "result"> & {
+  text: string;
+  position: number;
+};
+
 export const resultCache = {
   async get(hash: string): Promise<CachedResult | null> {
-    const [statusData, logs] = await Promise.all([
-      redis.get(`hash:${hash}`),
-      redis.get(`logs:${hash}`),
-    ]);
+    const [saved, log] = await redis.mget(`hash:${hash}`, `logs:${hash}`);
+    if (!saved) return null;
 
-    if (!statusData) return null;
+    const data = JSON.parse(saved) as CachedResult;
+    return isRunning(data.status) ? { ...data, result: log ?? "" } : data;
+  },
 
-    const data = JSON.parse(statusData) as CachedResult;
+  // Reads only the output after a position, which is counted in bytes
+  async getUpdate(hash: string, position: number): Promise<JobUpdate | null> {
+    const replies = await redis
+      .multi()
+      .get(`hash:${hash}`)
+      .strlen(`logs:${hash}`)
+      .getrange(`logs:${hash}`, position, -1)
+      .exec();
+    const [saved, length, newText] = (replies ?? []).map(([, value]) => value);
+    if (!saved) return null;
 
-    return {
-      status: data.status,
-      result: logs ?? data.result,
-      error: data.error,
-      exitCode: data.exitCode,
-    };
+    const { result, ...job } = JSON.parse(saved as string) as CachedResult;
+
+    if (!isRunning(job.status)) {
+      const output = Buffer.from(result);
+      return {
+        ...job,
+        text: output.subarray(position).toString(),
+        position: output.length,
+      };
+    }
+
+    // The output starts again when the job runs a second time
+    if ((length as number) < position) return this.getUpdate(hash, 0);
+
+    return { ...job, text: newText as string, position: length as number };
   },
 
   async set(hash: string, value: CachedResult, ttl: number): Promise<void> {
@@ -62,14 +87,14 @@ export const resultCache = {
     await redis.del(`logs:${hash}`);
   },
 
-  async publish(hash: string, packet: StreamPacket): Promise<void> {
-    await pub.publish(`hash:${hash}`, JSON.stringify(packet));
+  async notify(hash: string): Promise<void> {
+    await pub.publish(`hash:${hash}`, "updated");
   },
 
   async subscribe(
     hash: string,
-    callback: (msg: string) => void,
-  ): Promise<() => void> {
+    callback: () => void,
+  ): Promise<() => Promise<void>> {
     const channel = `hash:${hash}`;
 
     const callbacks = listeners.get(channel) ?? new Set();
@@ -79,22 +104,20 @@ export const resultCache = {
     await sub.subscribe(channel);
 
     return async () => {
-      // Clients can leave twice: when the job ends and when they disconnect
-      if (!callbacks.delete(callback) || callbacks.size > 0) return;
+      callbacks.delete(callback);
+      if (callbacks.size > 0) return;
 
       listeners.delete(channel);
       await sub.unsubscribe(channel);
     };
   },
 
-  async appendLog(hash: string, text: string): Promise<void> {
-    if (!text) return;
+  async appendLog(hash: string, text: string, fullLog: string): Promise<void> {
     const key = `logs:${hash}`;
+    const length = await redis.append(key, text);
 
-    await redis
-      .pipeline()
-      .append(key, text)
-      .expire(key, config.cacheTTLSeconds)
-      .exec();
+    // Redis may have restarted and lost the first part
+    if (length !== Buffer.byteLength(fullLog)) await redis.set(key, fullLog);
+    await redis.expire(key, config.cacheTTLSeconds);
   },
 } as const;

@@ -94,4 +94,7 @@ ${DYNAMIC_ENV}
 
   volumes:
     - name: tmp-storage
-      emptyDir: {}
+      # Kept in memory, so the limit works right away
+      emptyDir:
+        medium: Memory
+        sizeLimit: 64Mi

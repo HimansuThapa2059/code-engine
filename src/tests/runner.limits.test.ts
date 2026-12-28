@@ -69,6 +69,28 @@ describe("Runner limits", () => {
     expect(result.result).not.toContain("12");
   }, 30000);
 
+  it("limits how much a program can write to disk", async () => {
+    const job = await runJob({
+      language: "go",
+      code: [
+        "package main",
+        'import ("fmt"; "os")',
+        "func main() {",
+        '  file, _ := os.Create("/tmp/big")',
+        "  for i := 0; i < 200; i++ {",
+        "    if _, err := file.Write(make([]byte, 1<<20)); err != nil {",
+        '      fmt.Println("disk full")',
+        "      return",
+        "    }",
+        "  }",
+        '  fmt.Println("no limit")',
+        "}",
+      ].join("\n"),
+    });
+    const result = await waitForJob(job.jobId);
+    expect(result.result).toBe("disk full\n");
+  }, 45000);
+
   it("filters system calls", async () => {
     const job = await runJob({
       language: "python",

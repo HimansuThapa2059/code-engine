@@ -111,3 +111,48 @@ jobs:
             "$IMAGE")
           echo "$output"
           test "$output" = "hello"
+
+  tests:
+    name: Tests on Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up Task
+        uses: go-task/setup-task@v2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create cluster and deploy the app
+        run: task cluster:create
+
+      - name: Build and load runner images
+        run: task runner:refresh
+
+      - name: Run tests
+        run: |
+          task app-port-forward &
+          task redis-port-forward &
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
+            http://localhost:3000/health/ready
+
+          REDIS_PASSWORD=$(task redis-password)
+          echo "::add-mask::$REDIS_PASSWORD"
+          export REDIS_PASSWORD
+          npm test
+
+      - name: Show logs
+        if: failure()
+        run: |
+          kubectl get pods --all-namespaces --output wide
+          kubectl logs deployment/code-engine --namespace code-engine --tail 200
+          kubectl logs --selector app=code-engine-worker --namespace code-engine --tail 200

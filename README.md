@@ -12,6 +12,13 @@ Send code in one of six languages. Code Engine puts it in a queue, runs it in it
 
 I built it to learn how code execution platforms work behind the scenes: job queues, isolation, live streaming and failure handling.
 
+There are two versions of Code Engine:
+
+| Branch                                                                            | Best for                                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `main` (this one)                                                                 | Programs without input. A simple HTTP API with saved results.       |
+| [`interactive`](https://github.com/HimansuThapa2059/code-engine/tree/interactive) | Programs that ask for input. You type in a live terminal, no cache. |
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/web-editor-dark.png">
   <img src="docs/web-editor-light.png" alt="Web editor running a Java program">

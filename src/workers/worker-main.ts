@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "timers/promises";
 import { config } from "../config";
 import { deleteOldPods, deletePodsOfThisWorker } from "../lib/k8s-runners";
 import { closeRedis } from "../lib/redis";
@@ -8,6 +9,7 @@ import { applySessionLimit, removeAbandoned, sessionQueue } from "../sessions/qu
 import { closeSessionWorker, sessionWorker } from "./session.worker";
 
 const REFRESH_INTERVAL_MS = 60_000;
+const KUBERNETES_TIMEOUT_MS = 5000;
 const LINE_CHECK_INTERVAL_MS = 3000;
 
 setLogLevel(config.logLevel);
@@ -21,9 +23,25 @@ function refresh() {
   refreshWarmPods();
 }
 
+// The network can take a moment when the whole cluster has just started, and
+// a request that hangs would keep everyone waiting in line
+async function removeOldPods() {
+  for (;;) {
+    const isDone = await Promise.race([
+      deletePodsOfThisWorker().then(
+        () => true,
+        () => sleep(1000, false),
+      ),
+      sleep(KUBERNETES_TIMEOUT_MS, false),
+    ]);
+    if (isDone) return;
+    logger.warn("Kubernetes is not ready, trying again");
+  }
+}
+
 async function start() {
   // Pods from before a crash must be gone before new ones are created
-  await attempt("Pod cleanup", deletePodsOfThisWorker());
+  await removeOldPods();
   await applySessionLimit();
   refresh();
 

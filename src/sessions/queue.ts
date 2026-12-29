@@ -43,10 +43,15 @@ export async function getCapacity() {
 }
 
 async function checkStartRate(person: string) {
-  const key = `starts:${person}:${Math.floor(Date.now() / 60_000)}`;
-  const replies = await redis.multi().incr(key).expire(key, 60).exec();
+  // The minute starts with the first program
+  const key = `starts:${person}`;
+  const replies = await redis
+    .multi()
+    .set(key, 0, "EX", 60, "NX")
+    .incr(key)
+    .exec();
 
-  if (Number(replies?.[0]?.[1]) > config.maxStartsPerMinute) {
+  if (Number(replies?.[1]?.[1]) > config.maxStartsPerMinute) {
     throw new SessionError(
       "TOO_MANY_REQUESTS",
       "You started too many programs. Try again in a minute.",

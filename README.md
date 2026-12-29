@@ -12,10 +12,10 @@ Write code in one of six languages and run it in its own locked-down pod. The pr
 
 This is one of two versions of Code Engine:
 
-| Branch                                                                  | Best for                                                         |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `interactive` (this one)                                                | Programs that need input. Every run is live, nothing is cached.  |
-| [`main`](https://github.com/HimansuThapa2059/code-engine/tree/main)     | Programs without input. A simple HTTP API with saved results.    |
+| Branch                                                              | Best for                                                        |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `interactive` (this one)                                            | Programs that need input. Every run is live, nothing is cached. |
+| [`main`](https://github.com/HimansuThapa2059/code-engine/tree/main) | Programs without input. A simple HTTP API with saved results.   |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/web-editor-dark.png">
@@ -90,17 +90,23 @@ sequenceDiagram
 
 You need [Docker](https://docs.docker.com/get-docker/) and [Devbox](https://www.jetify.com/devbox). Devbox installs the other tools, such as Node.js, kind, kubectl, Helm and Task.
 
+**1. Get the code**
+
 ```sh
 git clone --branch interactive https://github.com/HimansuThapa2059/code-engine
 cd code-engine
 devbox shell
-
-task cluster:create     # create the cluster and deploy the app
-task runner:refresh     # build the image for each language (slow the first time)
-task app-port-forward   # open the API on http://localhost:3000
 ```
 
-In a second terminal, start the web editor and open http://localhost:5173:
+**2. Start the app**
+
+```sh
+task cluster:create     # create the cluster and deploy the app
+task runner:refresh     # build the image for each language (slow the first time)
+task app-port-forward   # open the API on http://localhost:3000, keep this running
+```
+
+**3. Start the web editor** in a second terminal
 
 ```sh
 cd code-engine
@@ -110,7 +116,33 @@ npm install
 npm run dev
 ```
 
+**4. Try it**
+
+Open http://localhost:5173, choose **C++** and the sample **Add numbers**, then click **Run**. Type a number in the terminal and press Enter.
+
 To remove everything, run `task cluster:destroy`.
+
+### Switching from `main`
+
+Both versions use the same cluster, but need different images. After changing the branch, stop everything that is running and update them:
+
+```sh
+git checkout interactive   # or main, to go back
+task runner:refresh
+task app:refresh
+task app-port-forward
+```
+
+Then run `npm install` and `npm run dev` in `frontend` again.
+
+### If something doesn't work
+
+| Problem                                  | What to do                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| "Can't reach the server"                 | Check that `task app-port-forward` is still running. It stops when the app restarts.    |
+| Port 3000 is already in use              | Stop `npm run dev` in the main folder. It uses the same port as the app in the cluster. |
+| You stay in line, but nobody is using it | Run `task status`. Two `code-engine-worker` pods should be running.                     |
+| The first programs start slowly          | Wait a minute after starting, until the pods are ready.                                 |
 
 ## Languages
 
@@ -130,18 +162,18 @@ To remove everything, run `task cluster:destroy`.
 
 ## Limits
 
-Everything can be changed in `.env`, or in `deploy/values.yaml` for the cluster:
+To change them in the cluster, edit `deploy/values.yaml` and run `task app:refresh`. When you run the API and the worker on your own machine, use these names in `.env`:
 
-| Setting                   | Default | Meaning                                                 |
-| ------------------------- | ------- | ------------------------------------------------------- |
-| `MAX_SESSIONS`            | 5       | Programs running at the same time                       |
-| `MAX_WAITING`             | 20      | People who can wait in line                             |
-| `MAX_SESSIONS_PER_PERSON` | 2       | Programs for each IP address, running or waiting        |
-| `MAX_STARTS_PER_MINUTE`   | 20      | Starts for each IP address                              |
-| `IDLE_TIMEOUT_SECONDS`    | 120     | Stops a program when nothing is typed                   |
-| `MAX_SESSION_SECONDS`     | 600     | Stops a program even if someone is typing               |
-| `CPU_TIME_SECONDS`        | 10      | Work a program can do                                   |
-| `RECONNECT_SECONDS`       | 15      | How long a program is kept after the page is closed     |
+| Setting                   | Default | Meaning                                             |
+| ------------------------- | ------- | --------------------------------------------------- |
+| `MAX_SESSIONS`            | 5       | Programs running at the same time                   |
+| `MAX_WAITING`             | 20      | People who can wait in line                         |
+| `MAX_SESSIONS_PER_PERSON` | 2       | Programs for each IP address, running or waiting    |
+| `MAX_STARTS_PER_MINUTE`   | 20      | Starts for each IP address                          |
+| `IDLE_TIMEOUT_SECONDS`    | 120     | Stops a program when nothing is typed               |
+| `MAX_SESSION_SECONDS`     | 600     | Stops a program even if someone is typing           |
+| `CPU_TIME_SECONDS`        | 10      | Work a program can do                               |
+| `RECONNECT_SECONDS`       | 15      | How long a program is kept after the page is closed |
 
 A program can also print at most 1 MB.
 
@@ -151,26 +183,26 @@ Everything about a program happens over one WebSocket at `/sessions`. Each messa
 
 **The client sends**
 
-| Message                                                                          | When                                               |
-| -------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `{"type": "start", "language": "python", "code": "...", "cols": 80, "rows": 24}` | First, to run a program                            |
-| `{"type": "resume", "sessionId": "...", "from": 0}`                              | First, to continue after a lost connection         |
-| `{"type": "input", "data": "Asha\r"}`                                            | The user types, `\r` is the Enter key              |
-| `{"type": "resize", "cols": 100, "rows": 30}`                                    | The terminal changes size                          |
-| `{"type": "stop"}`                                                               | To stop the program or leave the line              |
+| Message                                                                          | When                                       |
+| -------------------------------------------------------------------------------- | ------------------------------------------ |
+| `{"type": "start", "language": "python", "code": "...", "cols": 80, "rows": 24}` | First, to run a program                    |
+| `{"type": "resume", "sessionId": "...", "from": 0}`                              | First, to continue after a lost connection |
+| `{"type": "input", "data": "Asha\r"}`                                            | The user types, `\r` is the Enter key      |
+| `{"type": "resize", "cols": 100, "rows": 30}`                                    | The terminal changes size                  |
+| `{"type": "stop"}`                                                               | To stop the program or leave the line      |
 
 **The server sends**
 
-| Message                                                                  | Meaning                                                 |
-| ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `{"type": "created", "sessionId": "..."}`                                | The session exists. Keep the ID secret, it gives access |
-| `{"type": "waiting", "position": 3}`                                     | The place in line                                       |
-| `{"type": "running"}`                                                    | The program has started                                 |
-| `{"type": "output", "data": "Name: "}`                                   | New output                                              |
-| `{"type": "idle", "secondsLeft": 30}`                                    | The program stops soon, unless something is typed       |
-| `{"type": "active"}`                                                     | Something was typed, so it won't stop                   |
-| `{"type": "exit", "status": "success", "exitCode": 0, ...}`              | The program ended                                       |
-| `{"type": "error", "code": "SERVER_BUSY", "message": "..."}`             | The session could not start                             |
+| Message                                                      | Meaning                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------- |
+| `{"type": "created", "sessionId": "..."}`                    | The session exists. Keep the ID secret, it gives access |
+| `{"type": "waiting", "position": 3}`                         | The place in line                                       |
+| `{"type": "running"}`                                        | The program has started                                 |
+| `{"type": "output", "data": "Name: "}`                       | New output                                              |
+| `{"type": "idle", "secondsLeft": 30}`                        | The program stops soon, unless something is typed       |
+| `{"type": "active"}`                                         | Something was typed, so it won't stop                   |
+| `{"type": "exit", "status": "success", "exitCode": 0, ...}`  | The program ended                                       |
+| `{"type": "error", "code": "SERVER_BUSY", "message": "..."}` | The session could not start                             |
 
 Messages from `running` to `exit` also have a `seq` number. To continue after a lost connection, send the last one as `from`.
 
@@ -224,8 +256,8 @@ Running code from strangers is the main risk, so each runner pod is limited in s
 | Taking over the container            | No root, no extra Linux capabilities, read-only file system                              |
 | Attacking the system kernel          | The default seccomp profile filters system calls                                         |
 | Using the Kubernetes API             | No credentials in the pod, and only the worker can manage pods                           |
-| Using all the resources              | Limits on CPU, memory, disk, processes, output and time                                     |
-| Taking all the places                | Each IP address can have a few programs open, and idle programs are stopped               |
+| Using all the resources              | Limits on CPU, memory, disk, processes, output and time                                  |
+| Taking all the places                | Each IP address can have a few programs open, and idle programs are stopped              |
 | Using it from another website        | Only allowed origins can connect                                                         |
 | Joining someone else's program       | Session IDs are random and can't be guessed                                              |
 
@@ -247,7 +279,7 @@ task redis-password     # save this in .env as REDIS_PASSWORD
 kubectl scale deployment/code-engine-worker --replicas=0 -n code-engine
 ```
 
-Then run each of these in its own terminal:
+Stop `task app-port-forward`, because it uses the same port. Then run each of these in its own terminal:
 
 ```sh
 task redis-port-forward
